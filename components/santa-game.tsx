@@ -6,7 +6,7 @@ import { Check, Clock3, Coins, Crown, Gift, Sparkles, Star, Volume2, VolumeX } f
 import BottomNav from './bottom-nav'
 import GiftScene from './gift-scene'
 import RankingModal, { type RankedPlayer } from './ranking-modal'
-import RoomPicker from './room-picker'
+import RoomPicker, { VillageStatus } from './room-picker'
 import { useChristmasSounds } from './use-christmas-sounds'
 import WinnerCelebration from './winner-celebration'
 
@@ -114,7 +114,6 @@ export default function SantaGame() {
   const giftSrc = [phase.closed, phase.cracked, phase.opened][giftLevel]
   const sortedSeats = [...seats].sort((a, b) => b.points - a.points)
   const playerWonRound = sortedSeats[0]?.isYou === true
-  const levelProgress = Math.min(100, Math.round((elapsed / ROUND_MS) * 100))
   const prize = PRIZES[(village - 1) % PRIZES.length]
   const summaryVisible = SUMMARY_STAGES.includes(stage)
   const roundSceneVisible = ROUND_SCENE_STAGES.includes(stage)
@@ -442,32 +441,25 @@ export default function SantaGame() {
         ))}
         <header className="top-bar">
           <div className="player-chip panel">
-            <div className="avatar"><img src="/player-avatar.svg" alt="" width="44" height="44" /></div>
+            <div className="avatar"><img src="/player-avatar-photo.jpg" alt="" width="44" height="44" /></div>
             <div className="player-copy">
               <strong>Player <Crown size={13} fill="currentColor" /></strong>
-              <div className="player-level-row">
-                <span>Niv. {playerLevel}</span>
-                <div className="player-level-track" role="progressbar" aria-label="Progression de la manche" aria-valuemin={0} aria-valuemax={100} aria-valuenow={levelProgress}>
-                  <span style={{ width: `${levelProgress}%` }} />
-                </div>
-              </div>
+              <span>Niv. {playerLevel}</span>
             </div>
           </div>
-          <div className="coins-chip panel" ref={balanceRef}><span className="coin"><Star size={15} fill="currentColor" /></span><strong>{banked.toLocaleString('en-US')}</strong><span className="coin-label">points</span></div>
-          <RoomPicker
-            village={village}
-            seats={seats.length}
-            capacity={VILLAGE_SIZE}
-            onJoin={stage === 'finished' ? startNextVillage : undefined}
-          />
+          <div className="header-balance-group">
+            <div className="coins-chip panel" ref={balanceRef}><span className="coin"><Star size={15} fill="currentColor" /></span><strong>{banked.toLocaleString('en-US')}</strong><span className="coin-label">points</span></div>
+            <RoomPicker onJoin={stage === 'finished' ? startNextVillage : undefined} />
+          </div>
         </header>
 
         <h1 className="sr-only">Santa Hunt — Gift Hunt</h1>
         <p className="sr-only">The hunt is open. Tap the gift as fast as you can for 10 points per tap.</p>
 
         <section className={`game-content ${showWaitingPanels ? 'is-waiting' : ''} ${roundSceneVisible ? 'is-round' : ''} ${summaryVisible && stage !== 'finished' ? 'is-ranking' : ''}`} aria-label="Gift hunt">
-          {showWaitingPanels && (
+          {stage !== 'ranking' && (
             <div className="story-row">
+              <VillageStatus village={village} seats={seats.length} capacity={VILLAGE_SIZE} />
               <div className="phase-sign">
                 <span className="phase-icon"><Sparkles size={17} /></span>
                 <div><strong>{statusCopy[stage].title}</strong><span>{statusCopy[stage].text}</span></div>
@@ -522,6 +514,13 @@ export default function SantaGame() {
 
         {stage === 'ranking' && (
           <div className="ranking-overlay">
+            <div className="ranking-village">
+              <VillageStatus village={village} seats={seats.length} capacity={VILLAGE_SIZE} />
+              <div className="phase-sign">
+                <span className="phase-icon"><Sparkles size={17} /></span>
+                <div><strong>{statusCopy[stage].title}</strong><span>{statusCopy[stage].text}</span></div>
+              </div>
+            </div>
             <RankingModal eyebrow={`Round ${roundIndex + 1} of ${GIFT_PHASES.length}`} title="Ranking" players={sortedSeats} />
           </div>
         )}
