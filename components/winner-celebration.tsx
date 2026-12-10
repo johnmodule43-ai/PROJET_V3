@@ -87,7 +87,7 @@ export default function WinnerCelebration({ name, points, villageNumber }: Props
         ))}
       </div>
       <div className="winner-art">
-        <img src="/victory-frame.png" alt="" />
+        <img src="/victory-frame.webp" alt="" decoding="async" />
         <h2 id="winner-title" className="sr-only">Congratulations! Village #{villageNumber} champion</h2>
         <p className="winner-art-name">{name}</p>
         <p className="winner-art-points">{points.toLocaleString('en-US')} pts</p>

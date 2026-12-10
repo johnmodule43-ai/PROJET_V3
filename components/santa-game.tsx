@@ -59,7 +59,7 @@ const GIFT_PHASES: GiftPhase[] = [
   {
     closed: '/images/purple-closed.webp',
     cracked: '/images/purple-cracked.webp',
-    opened: '/images/purple-burst.webp',
+    opened: '/images/purple-burst-optimized.webp',
     reward: { points: 100, label: '+100 Points' },
   },
 ]
@@ -73,6 +73,7 @@ const BOMB_PACING = [
 
 const PRELOAD_IMAGES = [
   '/sleigh.webp',
+  '/victory-frame.webp',
   ...GIFT_PHASES.flatMap(phase => [phase.closed, phase.cracked, phase.opened]),
 ]
 
@@ -84,6 +85,7 @@ export default function SantaGame() {
   const [assetsReady, setAssetsReady] = useState(false)
   const [village, setVillage] = useState(1)
   const [seats, setSeats] = useState<RankedPlayer[]>([YOU])
+  const [playerLevel, setPlayerLevel] = useState(1)
   const [roundIndex, setRoundIndex] = useState(0)
   const [session, setSession] = useState(0)
   const [countdown, setCountdown] = useState(3)
@@ -111,6 +113,8 @@ export default function SantaGame() {
   const broken = giftLevel === 2
   const giftSrc = [phase.closed, phase.cracked, phase.opened][giftLevel]
   const sortedSeats = [...seats].sort((a, b) => b.points - a.points)
+  const playerWonRound = sortedSeats[0]?.isYou === true
+  const levelProgress = Math.min(100, Math.round((elapsed / ROUND_MS) * 100))
   const prize = PRIZES[(village - 1) % PRIZES.length]
   const summaryVisible = SUMMARY_STAGES.includes(stage)
   const roundSceneVisible = ROUND_SCENE_STAGES.includes(stage)
@@ -329,6 +333,7 @@ export default function SantaGame() {
     pauseMusic()
     playSound('win')
     const timer = window.setTimeout(() => {
+      if (playerWonRound) setPlayerLevel(level => level + 1)
       if (roundIndex < GIFT_PHASES.length - 1) {
         setRoundIndex(roundIndex + 1)
         beginRound()
@@ -337,7 +342,7 @@ export default function SantaGame() {
       }
     }, RANKING_MS)
     return () => window.clearTimeout(timer)
-  }, [stage, roundIndex, pauseMusic, playSound, beginRound])
+  }, [stage, roundIndex, pauseMusic, playSound, beginRound, playerWonRound])
 
   useEffect(() => {
     if (stage !== 'winner') return
@@ -436,7 +441,18 @@ export default function SantaGame() {
           </button>
         ))}
         <header className="top-bar">
-          <div className="player-chip panel"><div className="avatar">J</div><div className="player-copy"><strong>Player <Crown size={13} fill="currentColor" /></strong><span>Christmas Explorer</span></div></div>
+          <div className="player-chip panel">
+            <div className="avatar"><img src="/player-avatar.svg" alt="" width="44" height="44" /></div>
+            <div className="player-copy">
+              <strong>Player <Crown size={13} fill="currentColor" /></strong>
+              <div className="player-level-row">
+                <span>Niv. {playerLevel}</span>
+                <div className="player-level-track" role="progressbar" aria-label="Progression de la manche" aria-valuemin={0} aria-valuemax={100} aria-valuenow={levelProgress}>
+                  <span style={{ width: `${levelProgress}%` }} />
+                </div>
+              </div>
+            </div>
+          </div>
           <div className="coins-chip panel" ref={balanceRef}><span className="coin"><Star size={15} fill="currentColor" /></span><strong>{banked.toLocaleString('en-US')}</strong><span className="coin-label">points</span></div>
           <RoomPicker
             village={village}
@@ -523,7 +539,7 @@ export default function SantaGame() {
         {stage !== 'intro' && (
           <div className="bottom-area">
             <div className="game-status-row">
-              <div className="game-status-pill" aria-label="Task G points unavailable"><span className="game-status-coin" aria-hidden="true">G</span><span>Available <strong>—</strong></span></div>
+              <div className="game-status-pill" aria-label={`G balance: ${banked.toLocaleString('en-US')} G`}><span className="game-status-coin" aria-hidden="true">G</span><span><strong>{banked.toLocaleString('en-US')} G</strong></span></div>
               <div className="game-status-pill" aria-label={`Round timer: ${Math.ceil(Math.max(0, ROUND_MS - elapsed) / 1000)} seconds remaining`}><Clock3 size={17} aria-hidden="true" /><span>Round <strong>0:{String(Math.ceil(Math.max(0, ROUND_MS - elapsed) / 1000)).padStart(2, '0')}</strong></span></div>
             </div>
             <div className="bottom-controls">
