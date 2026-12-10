@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, type CSSProperties } from 'react'
-import { Trophy } from 'lucide-react'
 
 type Props = { name: string; points: number; villageNumber: number }
 type Ribbon = {
@@ -87,13 +86,11 @@ export default function WinnerCelebration({ name, points, villageNumber }: Props
           />
         ))}
       </div>
-      <div className="winner-card">
-        <span className="winner-shockwave" aria-hidden="true" />
-        <p className="winner-kicker">Village #{villageNumber} champion</p>
-        <h2 id="winner-title" className="winner-title">Congratulations!</h2>
-        <Trophy className="winner-trophy" size={44} aria-hidden="true" />
-        <p className="winner-name">{name}</p>
-        <p className="winner-points">{points.toLocaleString('en-US')} pts</p>
+      <div className="winner-art">
+        <img src="/victory-frame.png" alt="" />
+        <h2 id="winner-title" className="sr-only">Congratulations! Village #{villageNumber} champion</h2>
+        <p className="winner-art-name">{name}</p>
+        <p className="winner-art-points">{points.toLocaleString('en-US')} pts</p>
       </div>
     </section>
   )

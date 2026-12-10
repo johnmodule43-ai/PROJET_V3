@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { gsap } from 'gsap'
-import { Check, Coins, Crown, Gift, Sparkles, Star, Volume2, VolumeX } from 'lucide-react'
+import { Check, Clock3, Coins, Crown, Gift, Sparkles, Star, Volume2, VolumeX } from 'lucide-react'
 import BottomNav from './bottom-nav'
 import GiftScene from './gift-scene'
 import RankingModal, { type RankedPlayer } from './ranking-modal'
@@ -89,7 +89,6 @@ export default function SantaGame() {
   const [countdown, setCountdown] = useState(3)
   const [elapsed, setElapsed] = useState(0)
   const [taps, setTaps] = useState(0)
-  const [roundPoints, setRoundPoints] = useState(0)
   const [banked, setBanked] = useState(0)
   const [effects, setEffects] = useState<ScoreEffect[]>([])
   const [bombs, setBombs] = useState<Bomb[]>([])
@@ -148,7 +147,6 @@ export default function SantaGame() {
     pointsRef.current = 0
     tapsRef.current = 0
     setTaps(0)
-    setRoundPoints(0)
     setElapsed(0)
     setBombs([])
     setGiftLevel(0)
@@ -359,7 +357,6 @@ export default function SantaGame() {
   function hitGrinchBomb(id: number) {
     removeBomb(id)
     pointsRef.current = Math.max(0, pointsRef.current - GRINCH_PENALTY)
-    setRoundPoints(pointsRef.current)
     setBanked(previous => Math.max(0, previous - GRINCH_PENALTY))
     setSeats(previous => previous.map(seat => seat.isYou ? { ...seat, points: Math.max(0, seat.points - GRINCH_PENALTY) } : seat))
     if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([90, 40, 140, 50, 220])
@@ -380,7 +377,6 @@ export default function SantaGame() {
     }
     pointsRef.current += TAP_POINTS
     tapsRef.current += 1
-    setRoundPoints(pointsRef.current)
     setTaps(tapsRef.current)
     setBanked(previous => previous + TAP_POINTS)
     setSeats(previous => previous.map(seat => seat.isYou ? { ...seat, points: seat.points + TAP_POINTS } : seat))
@@ -497,11 +493,7 @@ export default function SantaGame() {
               <button type="button" className="gift-hit" aria-label="Tap the gift to earn 10 points" disabled={stage !== 'playing'} onClick={tapGift} />
             </div>
           </div>
-          <div className="progress-wrap">
-            <div className="progress-title"><span>GIFT OPENING · ROUND {roundIndex + 1}/{GIFT_PHASES.length}</span><strong>{roundPoints.toLocaleString('en-US')} pts</strong></div>
-            <div className="progress-track"><div style={{ width: `${Math.min(elapsed / ROUND_MS, 1) * 100}%` }} /></div>
-            <p className="grinch-legend"><span className="grinch-dot">G</span>Grinch bomb: avoid it, -500 pts if tapped</p>
-          </div>
+          {roundSceneVisible && <p className="grinch-legend"><span className="grinch-dot">G</span>Grinch bomb: avoid it, -500 pts if tapped</p>}
         </section>
 
         {stage === 'winner' && (
@@ -537,6 +529,10 @@ export default function SantaGame() {
                 <button type="button" className="icon-button panel" aria-label={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} title={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} aria-pressed={sound} onClick={toggleSound}>{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>
               </div>
             )}
+            <div className="game-status-row">
+              <div className="game-status-pill" aria-label="Task G points unavailable"><span className="game-status-coin" aria-hidden="true">G</span><span>Available <strong>—</strong></span></div>
+              <div className="game-status-pill" aria-label={`Round timer: ${Math.ceil(Math.max(0, ROUND_MS - elapsed) / 1000)} seconds remaining`}><Clock3 size={17} aria-hidden="true" /><span>Round <strong>0:{String(Math.ceil(Math.max(0, ROUND_MS - elapsed) / 1000)).padStart(2, '0')}</strong></span></div>
+            </div>
             <BottomNav />
           </div>
         )}
