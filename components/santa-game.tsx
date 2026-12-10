@@ -1,8 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { gsap } from 'gsap'
-import { Check, Crown, Gift, Sparkles, Star, Volume2, VolumeX } from 'lucide-react'
+import { Check, Coins, Crown, Gift, Sparkles, Star, Volume2, VolumeX } from 'lucide-react'
 import BottomNav from './bottom-nav'
 import GiftScene from './gift-scene'
 import RankingModal, { type RankedPlayer } from './ranking-modal'
@@ -38,8 +38,10 @@ const TAP_POINTS = 10
 const GRINCH_PENALTY = 500
 const PRIZES = [250, 500, 1000]
 const BOT_NAMES = ['Snowy', 'Elfie', 'Frosty', 'Mia', 'Noel', 'Hugo', 'Pine', 'Olaf', 'Nina']
-const GIFT_STAGES: Stage[] = ['countdown', 'playing', 'reveal', 'ranking', 'winner', 'finished']
+const GIFT_STAGES: Stage[] = ['falling', 'countdown', 'playing', 'reveal', 'ranking', 'winner', 'finished']
+const ROUND_SCENE_STAGES: Stage[] = ['falling', 'countdown', 'playing', 'reveal']
 const SUMMARY_STAGES: Stage[] = ['ranking', 'winner', 'finished']
+const GIFT_FALL_MS = 2800
 
 const GIFT_PHASES: GiftPhase[] = [
   {
@@ -101,7 +103,9 @@ export default function SantaGame() {
   const nextEffectId = useRef(0)
   const nextBombId = useRef(0)
   const frameRef = useRef<HTMLDivElement>(null)
+  const sleighRef = useRef<HTMLDivElement>(null)
   const giftAreaRef = useRef<HTMLDivElement>(null)
+  const giftLandingRef = useRef<HTMLDivElement>(null)
   const balanceRef = useRef<HTMLDivElement>(null)
 
   const phase = GIFT_PHASES[roundIndex]
@@ -110,7 +114,8 @@ export default function SantaGame() {
   const sortedSeats = [...seats].sort((a, b) => b.points - a.points)
   const prize = PRIZES[(village - 1) % PRIZES.length]
   const summaryVisible = SUMMARY_STAGES.includes(stage)
-  const showWaitingPanels = !hasStartedPlaying || stage === 'finished'
+  const roundSceneVisible = ROUND_SCENE_STAGES.includes(stage)
+  const showWaitingPanels = (!hasStartedPlaying && !roundSceneVisible) || stage === 'finished'
   const statusCopy: Record<Stage, { title: string; text: string }> = {
     intro: { title: 'SANTA HUNT', text: 'Appuie sur JOUER pour lancer la partie' },
     lobby: { title: 'SEATS FILLING', text: assetsReady ? `${seats.length}/${VILLAGE_SIZE} explorers seated` : 'Loading the gifts...' },
@@ -207,7 +212,7 @@ export default function SantaGame() {
       return () => window.clearTimeout(timer)
     }
     if (stage === 'falling') {
-      const timer = window.setTimeout(() => setStage('countdown'), 1600)
+      const timer = window.setTimeout(() => setStage('countdown'), GIFT_FALL_MS)
       return () => window.clearTimeout(timer)
     }
     if (stage === 'countdown') {
@@ -221,6 +226,26 @@ export default function SantaGame() {
       return () => window.clearTimeout(timer)
     }
   }, [stage, countdown])
+
+  useLayoutEffect(() => {
+    if (stage !== 'falling' || !giftLandingRef.current || !sleighRef.current) return
+    const gift = giftLandingRef.current
+    const giftRect = gift.getBoundingClientRect()
+    const sleighRect = sleighRef.current.getBoundingClientRect()
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const animation = gsap.fromTo(gift, {
+      x: sleighRect.left + sleighRect.width * 0.3 - (giftRect.left + giftRect.width / 2),
+      y: sleighRect.top + sleighRect.height * 0.55 - (giftRect.top + giftRect.height / 2),
+      scale: 0.45,
+      rotation: -20,
+    }, {
+      x: 0, y: 0, scale: 1, rotation: 0,
+      duration: (GIFT_FALL_MS - 200) / 1000,
+      ease: 'power1.in',
+    })
+    return () => { animation.kill(); gsap.set(gift, { clearProps: 'transform' }) }
+  }, [stage, session])
 
   // Each round lasts a fixed minute, measured from a timestamp so the clock stays accurate.
   useEffect(() => {
@@ -376,9 +401,8 @@ export default function SantaGame() {
         <div className="snow snow-one" aria-hidden="true" />
         <div className="snow snow-two" aria-hidden="true" />
         {(!summaryVisible || stage === 'finished') && (
-          <div key={session} className="sleigh-flight" aria-hidden="true"><img src="/sleigh.webp" alt="" decoding="async" /></div>
+          <div key={session} ref={sleighRef} className="sleigh-flight" aria-hidden="true"><img src="/sleigh.webp" alt="" decoding="async" /></div>
         )}
-        {stage === 'falling' && <img className="falling-gift" src={phase.closed} alt="" decoding="async" />}
         <div className="score-effects" aria-hidden="true">
           {effects.map(effect => (
             <div
@@ -429,7 +453,7 @@ export default function SantaGame() {
         <h1 className="sr-only">Santa Hunt — Gift Hunt</h1>
         <p className="sr-only">The hunt is open. Tap the gift as fast as you can for 10 points per tap.</p>
 
-        <section className={`game-content ${showWaitingPanels ? 'is-waiting' : ''} ${stage === 'playing' ? 'is-playing' : ''} ${summaryVisible && stage !== 'finished' ? 'is-ranking' : ''}`} aria-label="Gift hunt">
+        <section className={`game-content ${showWaitingPanels ? 'is-waiting' : ''} ${roundSceneVisible ? 'is-round' : ''} ${summaryVisible && stage !== 'finished' ? 'is-ranking' : ''}`} aria-label="Gift hunt">
           {showWaitingPanels && (
             <div className="story-row">
               <div className="phase-sign">
@@ -438,9 +462,9 @@ export default function SantaGame() {
               </div>
             </div>
           )}
-          {stage === 'playing' && (
-            <aside className="live-scores" aria-label="Live demo scores">
-              <strong className="live-scores-title">LIVE SCORES <span>DEMO</span></strong>
+          {roundSceneVisible && (
+            <aside className={`live-scores ${stage === 'falling' || stage === 'countdown' ? 'is-hidden' : ''}`} aria-label="Live demo scores">
+              <strong className="live-scores-title">LIVE <Coins size={13} aria-hidden="true" /></strong>
               <ul>
                 {sortedSeats.map(player => (
                   <li key={player.id} className={player.isYou ? 'is-you' : undefined}>
@@ -460,13 +484,15 @@ export default function SantaGame() {
           <div className="gift-area" ref={giftAreaRef}>
             <div className="gift-main">
               {GIFT_STAGES.includes(stage) && (
-                <GiftScene
-                  key={session}
-                  size={GIFT_SIZE}
-                  src={giftSrc}
-                  tapKey={taps}
-                  opened={broken}
-                />
+                <div className="gift-landing" ref={giftLandingRef}>
+                  <GiftScene
+                    key={session}
+                    size={GIFT_SIZE}
+                    src={giftSrc}
+                    tapKey={taps}
+                    opened={broken}
+                  />
+                </div>
               )}
               <button type="button" className="gift-hit" aria-label="Tap the gift to earn 10 points" disabled={stage !== 'playing'} onClick={tapGift} />
             </div>
