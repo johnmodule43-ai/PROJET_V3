@@ -79,11 +79,11 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .is-ranking .wood-sign, .is-ranking .phase-sign { opacity: 0; }
 .tb-coin { position: absolute; z-index: 11; left: 0; top: 0; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff0a4; background: radial-gradient(circle at 35% 30%, #fff7b0, #ffc928 55%, #d98a0a); box-shadow: 0 2px 5px #522607, inset 0 -2px 2px #a35a00; color: #7a3206; font-size: 9px; font-weight: 1000; line-height: 1; pointer-events: none; animation: tb-coin-fly 1.2s cubic-bezier(.45,0,.25,1) both; }
 .ranking-overlay { position: absolute; inset: 0; z-index: 12; display: grid; place-items: center; padding: 16px; background: radial-gradient(circle, #0b1d5299, #050d2c66 70%); animation: ranking-fade .4s ease both; }
-.ranking-modal { width: min(300px, 100%); padding: 16px 14px 14px; text-align: center; color: #fff; border-radius: 16px; border: 2px solid #f7c955; background: #081e53d9; box-shadow: 0 4px 0 #ad5a15, 0 10px 24px #0009; animation: ranking-in .6s cubic-bezier(.34,1.56,.64,1) both; }
+.ranking-modal { width: min(250px, 100%); padding: 16px 14px 14px; text-align: center; color: #fff; border-radius: 16px; border: 2px solid #f7c955; background: #081e53d9; box-shadow: 0 4px 0 #ad5a15, 0 10px 24px #0009; animation: ranking-in .6s cubic-bezier(.34,1.56,.64,1) both; }
 .ranking-modal h2 { margin: 2px 0 10px; font-size: 20px; font-weight: 1000; color: #ffe274; text-shadow: 0 2px 2px #31130c; }
 .ranking-eyebrow { font-size: 9px; font-weight: 900; letter-spacing: .12em; color: #ffe59c; text-transform: uppercase; }
 .ranking-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.ranking-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #ffffff14; animation: ranking-row-in .45s ease both; animation-delay: var(--row-delay); }
+.ranking-row { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: #ffffff14; animation: ranking-row-in .45s ease both; animation-delay: var(--row-delay); }
 .ranking-row.is-you { background: #f7c95540; border: 1px solid #f7c955; }
 .ranking-rank { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: #ffd46d; color: #4a1a05; font-size: 11px; font-weight: 1000; }
 .ranking-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 12px; font-weight: 900; }
@@ -234,11 +234,11 @@ html:fullscreen .game-page, html:-webkit-full-screen .game-page { width: 100%; m
 .is-ranking .wood-sign, .is-ranking .phase-sign { opacity: 0; }
 .tb-coin { position: absolute; z-index: 11; left: 0; top: 0; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff0a4; background: radial-gradient(circle at 35% 30%, #fff7b0, #ffc928 55%, #d98a0a); box-shadow: 0 2px 5px #522607, inset 0 -2px 2px #a35a00; color: #7a3206; font-size: 9px; font-weight: 1000; line-height: 1; pointer-events: none; animation: tb-coin-fly 1.2s cubic-bezier(.45, 0, .25, 1) both; }
 .ranking-overlay { position: absolute; inset: 0; z-index: 12; display: grid; place-items: center; padding: 16px; background: radial-gradient(circle, #0b1d5299, #050d2c66 70%); animation: ranking-fade .4s ease both; }
-.ranking-modal { width: min(300px, 100%); padding: 16px 14px 14px; text-align: center; color: #fff; border-radius: 16px; border: 2px solid #f7c955; background: #081e53d9; box-shadow: 0 4px 0 #ad5a15, 0 10px 24px #0009; animation: ranking-in .6s cubic-bezier(.34, 1.56, .64, 1) both; }
+.ranking-modal { width: min(250px, 100%); padding: 16px 14px 14px; text-align: center; color: #fff; border-radius: 16px; border: 2px solid #f7c955; background: #081e53d9; box-shadow: 0 4px 0 #ad5a15, 0 10px 24px #0009; animation: ranking-in .6s cubic-bezier(.34, 1.56, .64, 1) both; }
 .ranking-modal h2 { margin: 2px 0 10px; font-size: 20px; font-weight: 1000; color: #ffe274; text-shadow: 0 2px 2px #31130c; }
 .ranking-eyebrow { font-size: 9px; font-weight: 900; letter-spacing: .12em; color: #ffe59c; text-transform: uppercase; }
 .ranking-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.ranking-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #ffffff14; animation: ranking-row-in .45s ease both; animation-delay: var(--row-delay); }
+.ranking-row { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: #ffffff14; animation: ranking-row-in .45s ease both; animation-delay: var(--row-delay); }
 .ranking-row.is-you { background: #f7c95540; border: 1px solid #f7c955; }
 .ranking-rank { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: #ffd46d; color: #4a1a05; font-size: 11px; font-weight: 1000; }
 .ranking-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 12px; font-weight: 900; }

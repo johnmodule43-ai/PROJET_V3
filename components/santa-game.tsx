@@ -522,16 +522,14 @@ export default function SantaGame() {
 
         {stage !== 'intro' && (
           <div className="bottom-area">
-            {showWaitingPanels && (
-              <div className="bottom-controls">
-                <div className="prize-panel panel"><Gift size={26} fill="currentColor" /><div><span>Prize to win</span><strong>{prize.toLocaleString('en-US')}</strong></div></div>
-                <button type="button" className="claim-button" disabled={stage !== 'finished' || claimed} onClick={() => setClaimed(true)}>{claimed && <Check size={18} strokeWidth={3} />}<span>{claimed ? 'Claimed' : 'Claim'}</span></button>
-                <button type="button" className="icon-button panel" aria-label={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} title={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} aria-pressed={sound} onClick={toggleSound}>{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>
-              </div>
-            )}
             <div className="game-status-row">
               <div className="game-status-pill" aria-label="Task G points unavailable"><span className="game-status-coin" aria-hidden="true">G</span><span>Available <strong>—</strong></span></div>
               <div className="game-status-pill" aria-label={`Round timer: ${Math.ceil(Math.max(0, ROUND_MS - elapsed) / 1000)} seconds remaining`}><Clock3 size={17} aria-hidden="true" /><span>Round <strong>0:{String(Math.ceil(Math.max(0, ROUND_MS - elapsed) / 1000)).padStart(2, '0')}</strong></span></div>
+            </div>
+            <div className="bottom-controls">
+              <div className="prize-panel panel"><Gift size={26} fill="currentColor" /><div><span>Prize to win</span><strong>{prize.toLocaleString('en-US')}</strong></div></div>
+              <button type="button" className="claim-button" disabled={stage !== 'finished' || claimed} onClick={() => setClaimed(true)}>{claimed && <Check size={18} strokeWidth={3} />}<span>{claimed ? 'Claimed' : 'Claim'}</span></button>
+              <button type="button" className="icon-button panel" aria-label={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} title={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} aria-pressed={sound} onClick={toggleSound}>{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>
             </div>
             <BottomNav />
           </div>
