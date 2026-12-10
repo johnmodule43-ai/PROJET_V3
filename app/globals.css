@@ -340,8 +340,21 @@ html:fullscreen .game-page, html:-webkit-full-screen .game-page { width: 100%; m
   .bottom-nav-item { gap: 2px; font-size: 10px; }
 }
 
-.bottom-area { z-index: 41; }
-.start-screen ~ .bottom-area .bottom-controls { visibility: hidden; }
+.bottom-area { z-index: 41; padding-top: 16px; }
+.bottom-controls { margin-bottom: 16px; }
+.live-scores { width: 126px; margin-left: 12px; padding: 6px; }
+.live-scores ul { gap: 1px; margin-top: 4px; }
+.live-scores li { line-height: 1.15; }
+.is-playing .gift-area { margin-top: 8px; }
+.is-playing .progress-wrap { margin-top: 16px; }
+@media (max-width: 520px) and (max-height: 700px) {
+  .is-playing .live-scores { padding: 5px; }
+  .is-playing .live-scores li { font-size: 9px; line-height: 1.05; }
+  .is-playing .countdown-space { height: 28px; }
+  .is-playing .gift-area { min-height: 132px; }
+  .is-playing .pixi-gift { width: min(var(--gift-size), 22vh); }
+  .is-playing .progress-wrap { margin-top: 10px; }
+}
 .bottom-nav-icon { width: 44px; height: 44px; }
 .secondary-frame { min-height: 100dvh; }
 .secondary-frame .scene-background::after { content: ''; position: absolute; inset: 0; background: #061438a8; }
@@ -367,4 +380,4 @@ html:fullscreen .game-page, html:-webkit-full-screen .game-page { width: 100%; m
 .share-button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border: 2px solid #ffd46d; border-radius: 12px; color: #fffaf0; font-weight: 1000; background: #ad2119; box-shadow: 0 3px 0 #4a0b0b; }
 .share-button:disabled, .invite-link-row button:disabled { opacity: .5; }
 .share-status { min-height: 18px; margin: 0; color: #ffde4c; font-size: 12px; font-weight: 800; text-align: center; }
-.secondary-frame .bottom-area { width: 100%; margin: auto 0 max(15px, env(safe-area-inset-bottom)); padding: 8px 8px 0; }
+.secondary-frame .bottom-area { width: 100%; margin: auto 0 max(15px, env(safe-area-inset-bottom)); padding: 16px 8px 0; }

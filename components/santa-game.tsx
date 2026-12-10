@@ -429,7 +429,7 @@ export default function SantaGame() {
         <h1 className="sr-only">Santa Hunt — Gift Hunt</h1>
         <p className="sr-only">The hunt is open. Tap the gift as fast as you can for 10 points per tap.</p>
 
-        <section className={`game-content ${showWaitingPanels ? 'is-waiting' : ''} ${summaryVisible && stage !== 'finished' ? 'is-ranking' : ''}`} aria-label="Gift hunt">
+        <section className={`game-content ${showWaitingPanels ? 'is-waiting' : ''} ${stage === 'playing' ? 'is-playing' : ''} ${summaryVisible && stage !== 'finished' ? 'is-ranking' : ''}`} aria-label="Gift hunt">
           {showWaitingPanels && (
             <div className="story-row">
               <div className="phase-sign">
@@ -437,6 +437,19 @@ export default function SantaGame() {
                 <div><strong>{statusCopy[stage].title}</strong><span>{statusCopy[stage].text}</span></div>
               </div>
             </div>
+          )}
+          {stage === 'playing' && (
+            <aside className="live-scores" aria-label="Live demo scores">
+              <strong className="live-scores-title">LIVE SCORES <span>DEMO</span></strong>
+              <ul>
+                {sortedSeats.map(player => (
+                  <li key={player.id} className={player.isYou ? 'is-you' : undefined}>
+                    <span>{player.name}{player.isYou ? ' (you)' : ''}</span>
+                    <b>{player.points.toLocaleString('en-US')}</b>
+                  </li>
+                ))}
+              </ul>
+            </aside>
           )}
           <div className="countdown-space" aria-live="polite">
             {stage === 'countdown' ? <div className="countdown"><span>{countdown}</span><small>READY?</small></div>
@@ -457,19 +470,6 @@ export default function SantaGame() {
               )}
               <button type="button" className="gift-hit" aria-label="Tap the gift to earn 10 points" disabled={stage !== 'playing'} onClick={tapGift} />
             </div>
-            {stage === 'playing' && (
-              <aside className="live-scores" aria-label="Live demo scores">
-                <strong className="live-scores-title">LIVE SCORES <span>DEMO</span></strong>
-                <ul>
-                  {sortedSeats.map(player => (
-                    <li key={player.id} className={player.isYou ? 'is-you' : undefined}>
-                      <span>{player.name}{player.isYou ? ' (you)' : ''}</span>
-                      <b>{player.points.toLocaleString('en-US')}</b>
-                    </li>
-                  ))}
-                </ul>
-              </aside>
-            )}
           </div>
           <div className="progress-wrap">
             <div className="progress-title"><span>GIFT OPENING · ROUND {roundIndex + 1}/{GIFT_PHASES.length}</span><strong>{roundPoints.toLocaleString('en-US')} pts</strong></div>
@@ -502,16 +502,18 @@ export default function SantaGame() {
           </div>
         )}
 
-        <div className="bottom-area">
-          {showWaitingPanels && (
-            <div className="bottom-controls">
-              <div className="prize-panel panel"><Gift size={26} fill="currentColor" /><div><span>Prize to win</span><strong>{prize.toLocaleString('en-US')}</strong></div></div>
-              <button type="button" className="claim-button" disabled={stage !== 'finished' || claimed} onClick={() => setClaimed(true)}>{claimed && <Check size={18} strokeWidth={3} />}<span>{claimed ? 'Claimed' : 'Claim'}</span></button>
-              <button type="button" className="icon-button panel" aria-label={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} title={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} aria-pressed={sound} onClick={toggleSound}>{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>
-            </div>
-          )}
-          <BottomNav />
-        </div>
+        {stage !== 'intro' && (
+          <div className="bottom-area">
+            {showWaitingPanels && (
+              <div className="bottom-controls">
+                <div className="prize-panel panel"><Gift size={26} fill="currentColor" /><div><span>Prize to win</span><strong>{prize.toLocaleString('en-US')}</strong></div></div>
+                <button type="button" className="claim-button" disabled={stage !== 'finished' || claimed} onClick={() => setClaimed(true)}>{claimed && <Check size={18} strokeWidth={3} />}<span>{claimed ? 'Claimed' : 'Claim'}</span></button>
+                <button type="button" className="icon-button panel" aria-label={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} title={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} aria-pressed={sound} onClick={toggleSound}>{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>
+              </div>
+            )}
+            <BottomNav />
+          </div>
+        )}
       </div>
       <div className="outside-note">A small hunt, lots of magic. <span>Playable demo</span></div>
     </main>
