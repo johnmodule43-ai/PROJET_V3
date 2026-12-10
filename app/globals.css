@@ -13,7 +13,7 @@ button { font: inherit; cursor: pointer; }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .game-page { min-height: 100dvh; display: flex; align-items: center; justify-content: center; flex-direction: column; background: radial-gradient(ellipse at center, #16346d 0, #061438 70%); }
 .game-frame { position: relative; isolation: isolate; overflow: hidden; width: min(100%, 520px); min-height: 850px; height: min(100dvh, 1050px); background: #14316a; box-shadow: 0 0 75px #0009; }
-.scene-background { position: absolute; inset: 0; z-index: -3; background: linear-gradient(180deg, #06143822 0%, #06143812 30%, #06143818 65%, #06143855 100%), url('/christmas-village-user.webp') center center / cover no-repeat; }
+.scene-background { position: absolute; inset: 0; z-index: -3; background: url('/winter-hunt-background.png') center center / 100% 100% no-repeat; }
 .snow { pointer-events: none; position: absolute; inset: -100% 0 0; z-index: -1; opacity: .7; background-image: radial-gradient(3px 3px at 12% 20%, #fff 98%, transparent), radial-gradient(2.5px 2.5px at 47% 38%, #fff 98%, transparent), radial-gradient(2px 2px at 78% 18%, #fff 98%, transparent), radial-gradient(3px 3px at 88% 68%, #fff 98%, transparent), radial-gradient(2px 2px at 27% 78%, #fff 98%, transparent); background-size: 220px 240px; animation: snowfall 18s linear infinite; }
 .snow-two { opacity: .3; transform: scale(1.3); animation-duration: 26s; }
 @keyframes snowfall { to { background-position: 40px 480px; } }
@@ -48,7 +48,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .brand h1 { font-family: var(--font-playfair), Georgia, serif; font-size: clamp(41px, 11vw, 63px); font-style: italic; font-weight: 900; letter-spacing: -.05em; line-height: 1.05; color: #fffaf0; margin: 2px 0 -1px; -webkit-text-stroke: 1px #902b20; text-shadow: 0 3px 0 #9a1b16, 0 5px 0 #4b160d, 0 7px 9px #000; }
 .brand-ribbon { display: inline-block; padding: 5px 20px; color: #ffe276; font-size: 12px; font-weight: 1000; letter-spacing: .14em; border-radius: 4px 4px 9px 9px; border: 1px solid #f4bb50; background: linear-gradient(#d64525, #8e1c15); box-shadow: 0 3px 0 #5d120f, 0 5px 10px #0008; transform: rotate(-1deg); }
 .game-content { position: absolute; top: 22%; left: 0; right: 0; bottom: 248px; }
-.story-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 0 16px; }
+.story-row { display: flex; align-items: flex-start; justify-content: flex-end; gap: 8px; padding: 0 16px; }
 .wood-sign, .phase-sign { background: linear-gradient(160deg, #a45a29d9, #5a2a13d9); border: 2px solid #e9a74d; border-radius: 8px; box-shadow: inset 0 2px 3px #f1bd6d80, 0 4px 0 #371707, 0 6px 10px #0009; text-shadow: 0 2px 2px #31130c; }
 .wood-sign { padding: 9px 12px; transform: rotate(-3deg); text-align: center; display: flex; flex-direction: column; line-height: 1.05; }
 .wood-sign span { font-size: 7px; letter-spacing: .08em; color: #ffe59c; font-weight: 900; }

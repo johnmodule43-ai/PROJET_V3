@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { gsap } from 'gsap'
-import { Check, Crown, Gift, Hand, Sparkles, Star, Volume2, VolumeX } from 'lucide-react'
+import { Check, Crown, Gift, Sparkles, Star, Volume2, VolumeX } from 'lucide-react'
 import BottomNav from './bottom-nav'
 import GiftScene from './gift-scene'
 import RankingModal, { type RankedPlayer } from './ranking-modal'
@@ -427,11 +427,11 @@ export default function SantaGame() {
         </header>
 
         <h1 className="sr-only">Santa Hunt — Gift Hunt</h1>
+        <p className="sr-only">The hunt is open. Tap the gift as fast as you can for 10 points per tap.</p>
 
         <section className={`game-content ${showWaitingPanels ? 'is-waiting' : ''} ${summaryVisible && stage !== 'finished' ? 'is-ranking' : ''}`} aria-label="Gift hunt">
           {showWaitingPanels && (
             <div className="story-row">
-              <div className="wood-sign"><span>THE HUNT IS OPEN</span><strong>The sleigh<br />takes off...</strong><small>A gift is waiting for you!</small></div>
               <div className="phase-sign">
                 <span className="phase-icon"><Sparkles size={17} /></span>
                 <div><strong>{statusCopy[stage].title}</strong><span>{statusCopy[stage].text}</span></div>
@@ -457,9 +457,6 @@ export default function SantaGame() {
               )}
               <button type="button" className="gift-hit" aria-label="Tap the gift to earn 10 points" disabled={stage !== 'playing'} onClick={tapGift} />
             </div>
-            {showWaitingPanels && stage !== 'intro' && (
-              <div className="tap-hint"><Hand size={20} /><span>Tap the gift<br />as fast as you can!</span><b>+10 pts / tap</b></div>
-            )}
             {stage === 'playing' && (
               <aside className="live-scores" aria-label="Live demo scores">
                 <strong className="live-scores-title">LIVE SCORES <span>DEMO</span></strong>
