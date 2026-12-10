@@ -78,6 +78,7 @@ const random = (min: number, max: number) => min + Math.random() * (max - min)
 
 export default function SantaGame() {
   const [stage, setStage] = useState<Stage>('intro')
+  const [hasStartedPlaying, setHasStartedPlaying] = useState(false)
   const [assetsReady, setAssetsReady] = useState(false)
   const [village, setVillage] = useState(1)
   const [seats, setSeats] = useState<RankedPlayer[]>([YOU])
@@ -109,6 +110,7 @@ export default function SantaGame() {
   const sortedSeats = [...seats].sort((a, b) => b.points - a.points)
   const prize = PRIZES[(village - 1) % PRIZES.length]
   const summaryVisible = SUMMARY_STAGES.includes(stage)
+  const showWaitingPanels = !hasStartedPlaying || stage === 'finished'
   const statusCopy: Record<Stage, { title: string; text: string }> = {
     intro: { title: 'SANTA HUNT', text: 'Appuie sur JOUER pour lancer la partie' },
     lobby: { title: 'SEATS FILLING', text: assetsReady ? `${seats.length}/${VILLAGE_SIZE} explorers seated` : 'Loading the gifts...' },
@@ -170,6 +172,7 @@ export default function SantaGame() {
   }
 
   function startNextVillage() {
+    setHasStartedPlaying(false)
     setVillage(previous => previous + 1)
     setSeats([YOU])
     setRoundIndex(0)
@@ -210,7 +213,10 @@ export default function SantaGame() {
     if (stage === 'countdown') {
       const timer = window.setTimeout(() => {
         if (countdown > 1) setCountdown(value => value - 1)
-        else setStage('playing')
+        else {
+          setHasStartedPlaying(true)
+          setStage('playing')
+        }
       }, 1000)
       return () => window.clearTimeout(timer)
     }
@@ -369,7 +375,7 @@ export default function SantaGame() {
         <div className="scene-background" aria-hidden="true" />
         <div className="snow snow-one" aria-hidden="true" />
         <div className="snow snow-two" aria-hidden="true" />
-        {!summaryVisible && (
+        {(!summaryVisible || stage === 'finished') && (
           <div key={session} className="sleigh-flight" aria-hidden="true"><img src="/sleigh.webp" alt="" decoding="async" /></div>
         )}
         {stage === 'falling' && <img className="falling-gift" src={phase.closed} alt="" decoding="async" />}
@@ -422,14 +428,16 @@ export default function SantaGame() {
 
         <h1 className="sr-only">Santa Hunt — Gift Hunt</h1>
 
-        <section className={`game-content ${summaryVisible ? 'is-ranking' : ''}`} aria-label="Gift hunt">
-          <div className="story-row">
-            <div className="wood-sign"><span>THE HUNT IS OPEN</span><strong>The sleigh<br />takes off...</strong><small>A gift is waiting for you!</small></div>
-            <div className="phase-sign">
-              <span className="phase-icon"><Sparkles size={17} /></span>
-              <div><strong>{statusCopy[stage].title}</strong><span>{statusCopy[stage].text}</span></div>
+        <section className={`game-content ${showWaitingPanels ? 'is-waiting' : ''} ${summaryVisible && stage !== 'finished' ? 'is-ranking' : ''}`} aria-label="Gift hunt">
+          {showWaitingPanels && (
+            <div className="story-row">
+              <div className="wood-sign"><span>THE HUNT IS OPEN</span><strong>The sleigh<br />takes off...</strong><small>A gift is waiting for you!</small></div>
+              <div className="phase-sign">
+                <span className="phase-icon"><Sparkles size={17} /></span>
+                <div><strong>{statusCopy[stage].title}</strong><span>{statusCopy[stage].text}</span></div>
+              </div>
             </div>
-          </div>
+          )}
           <div className="countdown-space" aria-live="polite">
             {stage === 'countdown' ? <div className="countdown"><span>{countdown}</span><small>READY?</small></div>
               : stage === 'playing' ? <div className="go-label">LET&apos;S GO!</div>
@@ -449,7 +457,7 @@ export default function SantaGame() {
               )}
               <button type="button" className="gift-hit" aria-label="Tap the gift to earn 10 points" disabled={stage !== 'playing'} onClick={tapGift} />
             </div>
-            {['lobby', 'flight', 'falling', 'countdown'].includes(stage) && (
+            {showWaitingPanels && stage !== 'intro' && (
               <div className="tap-hint"><Hand size={20} /><span>Tap the gift<br />as fast as you can!</span><b>+10 pts / tap</b></div>
             )}
             {stage === 'playing' && (
@@ -493,16 +501,18 @@ export default function SantaGame() {
             <h2>La chasse aux cadeaux</h2>
             <p>Trois cadeaux, 20 secondes chacun. Tape pour gagner des points.</p>
             <button id="bouton-jouer" type="button" className="play-button" onClick={startGame}>JOUER</button>
+            <p className="start-credits">Music: <a href="https://incompetech.com/music/royalty-free/" target="_blank" rel="noreferrer">Jingle Bells, Kevin MacLeod</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
           </div>
         )}
 
         <div className="bottom-area">
-          <div className="bottom-controls">
-            <div className="prize-panel panel"><Gift size={26} fill="currentColor" /><div><span>Prize to win</span><strong>{prize.toLocaleString('en-US')}</strong></div></div>
-            <button type="button" className="claim-button" disabled={stage !== 'finished' || claimed} onClick={() => setClaimed(true)}>{claimed && <Check size={18} strokeWidth={3} />}<span>{claimed ? 'Claimed' : 'Claim'}</span></button>
-            <button type="button" className="icon-button panel" aria-label={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} title={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} aria-pressed={sound} onClick={toggleSound}>{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>
-          </div>
-          <p className="demo-note">DEMO VERSION · Village of {VILLAGE_SIZE} players · Points are not real winnings<br />Music: <a href="https://incompetech.com/music/royalty-free/" target="_blank" rel="noreferrer">Jingle Bells, Kevin MacLeod</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
+          {showWaitingPanels && (
+            <div className="bottom-controls">
+              <div className="prize-panel panel"><Gift size={26} fill="currentColor" /><div><span>Prize to win</span><strong>{prize.toLocaleString('en-US')}</strong></div></div>
+              <button type="button" className="claim-button" disabled={stage !== 'finished' || claimed} onClick={() => setClaimed(true)}>{claimed && <Check size={18} strokeWidth={3} />}<span>{claimed ? 'Claimed' : 'Claim'}</span></button>
+              <button type="button" className="icon-button panel" aria-label={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} title={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} aria-pressed={sound} onClick={toggleSound}>{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>
+            </div>
+          )}
           <BottomNav />
         </div>
       </div>
