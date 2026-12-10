@@ -234,6 +234,16 @@ export default function SantaGame() {
 
   useEffect(() => {
     if (stage !== 'playing') return
+    const timer = window.setInterval(() => {
+      setSeats(previous => previous.map(seat => seat.isYou
+        ? seat
+        : { ...seat, points: seat.points + Math.floor(random(1, 6)) * TAP_POINTS }))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [stage])
+
+  useEffect(() => {
+    if (stage !== 'playing') return
     const pacing = BOMB_PACING[roundIndex]
     const timer = window.setInterval(() => {
       const id = nextBombId.current++
@@ -273,7 +283,7 @@ export default function SantaGame() {
       if (bonus > 0) setBanked(previous => previous + bonus)
       setSeats(previous => previous.map(seat => seat.isYou
         ? { ...seat, points: seat.points + bonus }
-        : { ...seat, points: seat.points + Math.round(random(300, 900) + bonus) }))
+        : { ...seat, points: seat.points + bonus }))
       setCoins([])
       if (balanceRef.current) gsap.fromTo(balanceRef.current, { scale: 1.12 }, { scale: 1, duration: 0.4, ease: 'back.out(2)', overwrite: true })
     }, COIN_LANDING_MS)
@@ -427,17 +437,34 @@ export default function SantaGame() {
               : null}
           </div>
           <div className="gift-area" ref={giftAreaRef}>
-            {GIFT_STAGES.includes(stage) && (
-              <GiftScene
-                key={session}
-                size={GIFT_SIZE}
-                src={giftSrc}
-                tapKey={taps}
-                opened={broken}
-              />
+            <div className="gift-main">
+              {GIFT_STAGES.includes(stage) && (
+                <GiftScene
+                  key={session}
+                  size={GIFT_SIZE}
+                  src={giftSrc}
+                  tapKey={taps}
+                  opened={broken}
+                />
+              )}
+              <button type="button" className="gift-hit" aria-label="Tap the gift to earn 10 points" disabled={stage !== 'playing'} onClick={tapGift} />
+            </div>
+            {['lobby', 'flight', 'falling', 'countdown'].includes(stage) && (
+              <div className="tap-hint"><Hand size={20} /><span>Tap the gift<br />as fast as you can!</span><b>+10 pts / tap</b></div>
             )}
-            <button type="button" className="gift-hit" aria-label="Tap the gift to earn 10 points" disabled={stage !== 'playing'} onClick={tapGift} />
-            {stage === 'playing' && <div className="tap-hint"><Hand size={20} /><span>Tap the gift<br />as fast as you can!</span><b>+10 pts / tap</b></div>}
+            {stage === 'playing' && (
+              <aside className="live-scores" aria-label="Live demo scores">
+                <strong className="live-scores-title">LIVE SCORES <span>DEMO</span></strong>
+                <ul>
+                  {sortedSeats.map(player => (
+                    <li key={player.id} className={player.isYou ? 'is-you' : undefined}>
+                      <span>{player.name}{player.isYou ? ' (you)' : ''}</span>
+                      <b>{player.points.toLocaleString('en-US')}</b>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
+            )}
           </div>
           <div className="progress-wrap">
             <div className="progress-title"><span>GIFT OPENING · ROUND {roundIndex + 1}/{GIFT_PHASES.length}</span><strong>{roundPoints.toLocaleString('en-US')} pts</strong></div>

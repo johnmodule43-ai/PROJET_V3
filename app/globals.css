@@ -265,3 +265,57 @@ html:fullscreen .game-page, html:-webkit-full-screen .game-page { width: 100%; m
 .grinch-legend { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 4px 0 0; font-size: 9px; font-weight: 900; color: #ffe9b0; text-shadow: 0 1px 3px #000; }
 .grinch-dot { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; color: #f3ffe0; font-size: 9px; font-weight: 1000; background: linear-gradient(#37c05a, #14782e); border: 1px solid #d7ffb0; }
 @media(prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+/* Keep the sleigh, game controls and footer in separate layout regions. */
+.game-frame { display: flex; flex-direction: column; height: auto; min-height: max(100dvh, 760px); }
+.top-bar { flex: none; }
+.sleigh-flight { top: 65px; }
+.game-content { position: relative; inset: auto; flex: none; margin-top: clamp(135px, 35vw, 190px); }
+.story-row { min-height: 78px; }
+.countdown-space { height: 40px; }
+.gift-area { height: auto; min-height: 230px; gap: 8px; padding: 0 14px; }
+.gift-main { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; }
+.pixi-gift { width: min(var(--gift-size), 100%); height: auto; }
+.gift-hit { inset: 5% 0; }
+.tap-hint { position: static; flex: 0 0 112px; }
+.live-scores { flex: 0 0 126px; min-width: 0; padding: 8px; color: #fffaf0; background: #081e53e8; border: 2px solid #f7c955; border-radius: 10px; box-shadow: 0 3px 0 #ad5a15, 0 4px 10px #0008; }
+.live-scores-title { display: flex; justify-content: space-between; gap: 4px; color: #ffde4c; font-size: 10px; line-height: 1.3; }
+.live-scores-title span { color: #fffaf0; font-size: 9px; }
+.live-scores ul { display: flex; flex-direction: column; gap: 2px; margin: 5px 0 0; padding: 0; list-style: none; }
+.live-scores li { display: flex; justify-content: space-between; gap: 4px; font-size: 10px; line-height: 1.25; }
+.live-scores li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-scores li b { color: #ffde4c; font-variant-numeric: tabular-nums; }
+.live-scores li.is-you { color: #ffde4c; }
+.progress-wrap { width: min(92%, 360px); margin: 18px auto 0; }
+.bottom-area { position: relative; inset: auto; flex: none; margin: auto 14px max(9px, env(safe-area-inset-bottom)); padding-top: 20px; }
+@media (max-width: 520px) {
+  .game-frame { height: auto; min-height: max(100dvh, 760px); }
+  .top-bar { flex-wrap: nowrap; }
+  .player-chip { flex: none; padding-right: 3px; }
+  .player-copy { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  .coins-chip { flex: none; }
+  .room-picker { flex: 1; min-width: 0; justify-content: flex-end; }
+  .room-chip { min-width: 0; }
+  .wallet-pill { height: 40px; padding-left: 8px; }
+  .room-add-button { width: 30px; height: 30px; }
+  .game-content { margin-top: clamp(120px, 35vw, 182px); }
+  .story-row { min-height: 76px; }
+  .gift-area { min-height: 205px; padding: 0 10px; }
+  .pixi-gift { width: min(var(--gift-size), 100%); height: auto; }
+  .tap-hint { max-width: none; flex-basis: 100px; }
+  .live-scores { flex-basis: 118px; }
+  .bottom-area { margin-left: 8px; margin-right: 8px; }
+}
+@media (max-width: 350px) {
+  .coins-chip { gap: 3px; padding-right: 5px; }
+  .coin { width: 28px; height: 28px; }
+  .room-chip { gap: 3px; padding: 0 5px; font-size: 10px; }
+  .room-chip svg { width: 14px; }
+  .room-name { font-size: 0; }
+  .room-name::after { content: 'V. '; font-size: 10px; }
+  .wallet-pill { gap: 3px; padding-left: 6px; }
+  .wallet-balance { font-size: 11px; }
+  .room-add-button { width: 26px; height: 26px; }
+  .live-scores { flex-basis: 108px; padding: 6px; }
+  .live-scores-title { font-size: 9px; }
+}
