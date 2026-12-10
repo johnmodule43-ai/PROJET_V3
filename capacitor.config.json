@@ -1,0 +1,26 @@
+{
+  "appId": "com.santahunt.gift",
+  "appName": "Santa Hunt",
+  "webDir": "out",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#061438",
+    "allowMixedContent": false
+  },
+  "ios": {
+    "backgroundColor": "#061438",
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "preferredContentMode": "mobile"
+  },
+  "plugins": {
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DARK",
+      "backgroundColor": "#061438"
+    }
+  }
+}

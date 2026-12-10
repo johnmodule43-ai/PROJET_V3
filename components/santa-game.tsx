@@ -1,0 +1,485 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { gsap } from 'gsap'
+import { Check, Crown, Gift, Hand, Sparkles, Star, Volume2, VolumeX } from 'lucide-react'
+import BottomNav from './bottom-nav'
+import GiftScene from './gift-scene'
+import RankingModal, { type RankedPlayer } from './ranking-modal'
+import RoomPicker from './room-picker'
+import { useChristmasSounds } from './use-christmas-sounds'
+import WinnerCelebration from './winner-celebration'
+
+type Stage = 'intro' | 'lobby' | 'flight' | 'falling' | 'countdown' | 'playing' | 'reveal' | 'ranking' | 'winner' | 'finished'
+type ScoreEffect = { id: number; x: number; y: number; dx: number; dy: number }
+type Bomb = { id: number; x: number; fall: number }
+type Coin = { id: number; x: number; y: number; dx: number; dy: number; delay: number }
+type FullscreenElement = HTMLElement & {
+  webkitRequestFullscreen?: () => void
+  msRequestFullscreen?: () => void
+}
+type GiftPhase = {
+  closed: string
+  cracked: string
+  opened: string
+  reward: { points: number; label: string }
+}
+
+const YOU: RankedPlayer = { id: 'you', name: 'Player', points: 0, isYou: true }
+const VILLAGE_SIZE = 10
+const ROUND_MS = 20_000
+const COIN_LANDING_MS = 1_900
+const REVEAL_MS = COIN_LANDING_MS + 2_000
+const RANKING_MS = 5_000
+const WINNER_MS = 15_000
+const COIN_COUNT = 10
+const GIFT_SIZE = 230
+const TAP_POINTS = 10
+const GRINCH_PENALTY = 500
+const PRIZES = [250, 500, 1000]
+const BOT_NAMES = ['Snowy', 'Elfie', 'Frosty', 'Mia', 'Noel', 'Hugo', 'Pine', 'Olaf', 'Nina']
+const GIFT_STAGES: Stage[] = ['countdown', 'playing', 'reveal', 'ranking', 'winner', 'finished']
+const SUMMARY_STAGES: Stage[] = ['ranking', 'winner', 'finished']
+
+const GIFT_PHASES: GiftPhase[] = [
+  {
+    closed: '/gift-blue-closed.webp',
+    cracked: '/gift-blue-cracked.webp',
+    opened: '/gift-blue-open.webp',
+    reward: { points: 50, label: '+50 Points' },
+  },
+  {
+    closed: '/images/red-closed.webp',
+    cracked: '/images/red-cracked.webp',
+    opened: '/images/red-burst.webp',
+    reward: { points: 50, label: '+50 Points' },
+  },
+  {
+    closed: '/images/purple-closed.webp',
+    cracked: '/images/purple-cracked.webp',
+    opened: '/images/purple-burst.webp',
+    reward: { points: 100, label: '+100 Points' },
+  },
+]
+
+// Grinch bombs: spawn interval and fall duration (ms) per round. Speed rises each round, round length stays fixed.
+const BOMB_PACING = [
+  { every: 1800, fall: 5200 },
+  { every: 1200, fall: 3300 },
+  { every: 700, fall: 1900 },
+]
+
+const PRELOAD_IMAGES = [
+  '/sleigh.webp',
+  ...GIFT_PHASES.flatMap(phase => [phase.closed, phase.cracked, phase.opened]),
+]
+
+const random = (min: number, max: number) => min + Math.random() * (max - min)
+
+export default function SantaGame() {
+  const [stage, setStage] = useState<Stage>('intro')
+  const [assetsReady, setAssetsReady] = useState(false)
+  const [village, setVillage] = useState(1)
+  const [seats, setSeats] = useState<RankedPlayer[]>([YOU])
+  const [roundIndex, setRoundIndex] = useState(0)
+  const [session, setSession] = useState(0)
+  const [countdown, setCountdown] = useState(3)
+  const [elapsed, setElapsed] = useState(0)
+  const [taps, setTaps] = useState(0)
+  const [roundPoints, setRoundPoints] = useState(0)
+  const [banked, setBanked] = useState(0)
+  const [effects, setEffects] = useState<ScoreEffect[]>([])
+  const [bombs, setBombs] = useState<Bomb[]>([])
+  const [giftLevel, setGiftLevel] = useState(0)
+  const [coins, setCoins] = useState<Coin[]>([])
+  const [claimed, setClaimed] = useState(false)
+  const { enabled: sound, toggle: toggleSound, play: playSound, prime: primeSound, pauseMusic, resumeMusic, playWinnerSong, stopWinnerSong } = useChristmasSounds()
+  const pointsRef = useRef(0)
+  const tapsRef = useRef(0)
+  const roundStartRef = useRef(0)
+  const nextEffectId = useRef(0)
+  const nextBombId = useRef(0)
+  const frameRef = useRef<HTMLDivElement>(null)
+  const giftAreaRef = useRef<HTMLDivElement>(null)
+  const balanceRef = useRef<HTMLDivElement>(null)
+
+  const phase = GIFT_PHASES[roundIndex]
+  const broken = giftLevel === 2
+  const giftSrc = [phase.closed, phase.cracked, phase.opened][giftLevel]
+  const sortedSeats = [...seats].sort((a, b) => b.points - a.points)
+  const prize = PRIZES[(village - 1) % PRIZES.length]
+  const summaryVisible = SUMMARY_STAGES.includes(stage)
+  const statusCopy: Record<Stage, { title: string; text: string }> = {
+    intro: { title: 'SANTA HUNT', text: 'Appuie sur JOUER pour lancer la partie' },
+    lobby: { title: 'SEATS FILLING', text: assetsReady ? `${seats.length}/${VILLAGE_SIZE} explorers seated` : 'Loading the gifts...' },
+    flight: { title: 'GET SET!', text: 'Santa is arriving!' },
+    falling: { title: 'GET SET!', text: 'A gift is falling from the sky!' },
+    countdown: { title: 'GET SET!', text: 'Get ready, the hunt begins!' },
+    playing: { title: 'YOUR TURN!', text: 'Tap the gift to crack it open!' },
+    reveal: { title: 'WELL DONE!', text: broken ? 'The gift is open!' : 'Round points secured!' },
+    ranking: { title: 'RANKING', text: `Round ${roundIndex + 1} results` },
+    winner: { title: 'CONGRATULATIONS!', text: 'We have a champion' },
+    finished: { title: 'VILLAGE DONE!', text: 'Final ranking is in' },
+  }
+
+  // Preload every gift image and decode it so the first round never waits on the network.
+  useEffect(() => {
+    let cancelled = false
+    Promise.all(PRELOAD_IMAGES.map(src => {
+      const image = new Image()
+      image.src = src
+      return image.decode().catch(() => undefined)
+    })).then(() => {
+      if (!cancelled) setAssetsReady(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const beginRound = useCallback(() => {
+    pointsRef.current = 0
+    tapsRef.current = 0
+    setTaps(0)
+    setRoundPoints(0)
+    setElapsed(0)
+    setBombs([])
+    setGiftLevel(0)
+    setCoins([])
+    setCountdown(3)
+    setSession(previous => previous + 1)
+    setStage('flight')
+  }, [])
+
+  function requestGameFullscreen() {
+    const elem = document.documentElement as FullscreenElement
+    if (document.fullscreenElement) return
+    if (elem.requestFullscreen) {
+      void elem.requestFullscreen().catch(() => {})
+    } else if (elem.webkitRequestFullscreen) {
+      elem.webkitRequestFullscreen()
+    } else if (elem.msRequestFullscreen) {
+      elem.msRequestFullscreen()
+    }
+  }
+
+  function startGame() {
+    requestGameFullscreen()
+    primeSound()
+    setStage('lobby')
+  }
+
+  function startNextVillage() {
+    setVillage(previous => previous + 1)
+    setSeats([YOU])
+    setRoundIndex(0)
+    setClaimed(false)
+    setStage('lobby')
+  }
+
+  // Seats fill with other explorers one by one; the round starts once the village is full and assets are ready.
+  useEffect(() => {
+    if (stage !== 'lobby' || !assetsReady) return
+    const timer = window.setTimeout(() => {
+      if (seats.length < VILLAGE_SIZE) {
+        const index = seats.length
+        setSeats(previous => [...previous, { id: `bot-${village}-${index}`, name: BOT_NAMES[(index - 1) % BOT_NAMES.length], points: 0 }])
+      } else {
+        beginRound()
+      }
+    }, random(280, 480))
+    return () => window.clearTimeout(timer)
+  }, [stage, seats.length, village, assetsReady, beginRound])
+
+  useEffect(() => {
+    if (stage === 'flight') { resumeMusic(); playSound('sleigh') }
+    else if (stage === 'falling') playSound('fall')
+    else if (stage === 'countdown') playSound('land')
+    else if (stage === 'playing') playSound('ready')
+  }, [stage, playSound, resumeMusic])
+
+  useEffect(() => {
+    if (stage === 'flight') {
+      const timer = window.setTimeout(() => setStage('falling'), 3000)
+      return () => window.clearTimeout(timer)
+    }
+    if (stage === 'falling') {
+      const timer = window.setTimeout(() => setStage('countdown'), 1600)
+      return () => window.clearTimeout(timer)
+    }
+    if (stage === 'countdown') {
+      const timer = window.setTimeout(() => {
+        if (countdown > 1) setCountdown(value => value - 1)
+        else setStage('playing')
+      }, 1000)
+      return () => window.clearTimeout(timer)
+    }
+  }, [stage, countdown])
+
+  // Each round lasts a fixed minute, measured from a timestamp so the clock stays accurate.
+  useEffect(() => {
+    if (stage !== 'playing') return
+    roundStartRef.current = Date.now()
+    const timer = window.setInterval(() => {
+      const ms = Math.min(Date.now() - roundStartRef.current, ROUND_MS)
+      setElapsed(ms)
+      if (ms >= ROUND_MS / 2 && tapsRef.current > 0) setGiftLevel(level => (level === 0 ? 1 : level))
+      if (ms >= ROUND_MS) {
+        window.clearInterval(timer)
+        setStage('reveal')
+      }
+    }, 100)
+    return () => window.clearInterval(timer)
+  }, [stage])
+
+  useEffect(() => {
+    if (stage !== 'playing') return
+    const pacing = BOMB_PACING[roundIndex]
+    const timer = window.setInterval(() => {
+      const id = nextBombId.current++
+      setBombs(previous => [...previous.slice(-5), { id, x: random(8, 88), fall: pacing.fall }])
+    }, pacing.every)
+    return () => window.clearInterval(timer)
+  }, [stage, roundIndex])
+
+  // Reveal: only the bonus points fly into the balance; the gift stays in place.
+  // The final break and the bonus only happen when the player tapped during the round.
+  useEffect(() => {
+    if (stage !== 'reveal') return
+    const current = GIFT_PHASES[roundIndex]
+    const didBreak = tapsRef.current > 0
+    const bonus = didBreak ? current.reward.points : 0
+    if (didBreak) setGiftLevel(2)
+
+    const frame = frameRef.current?.getBoundingClientRect()
+    const gift = giftAreaRef.current?.getBoundingClientRect()
+    const balance = balanceRef.current?.getBoundingClientRect()
+    if (didBreak && frame && gift && balance) {
+      const fromX = gift.left + gift.width / 2 - frame.left
+      const fromY = gift.top + gift.height * 0.45 - frame.top
+      const toX = balance.left + balance.width / 2 - frame.left - fromX
+      const toY = balance.top + balance.height / 2 - frame.top - fromY
+      setCoins(Array.from({ length: COIN_COUNT }, (_, index) => ({
+        id: index,
+        x: fromX + random(-30, 30),
+        y: fromY + random(-24, 24),
+        dx: toX + random(-12, 12),
+        dy: toY + random(-8, 8),
+        delay: index * 70,
+      })))
+    }
+
+    const landing = window.setTimeout(() => {
+      if (bonus > 0) setBanked(previous => previous + bonus)
+      setSeats(previous => previous.map(seat => seat.isYou
+        ? { ...seat, points: seat.points + bonus }
+        : { ...seat, points: seat.points + Math.round(random(300, 900) + bonus) }))
+      setCoins([])
+      if (balanceRef.current) gsap.fromTo(balanceRef.current, { scale: 1.12 }, { scale: 1, duration: 0.4, ease: 'back.out(2)', overwrite: true })
+    }, COIN_LANDING_MS)
+    const toRanking = window.setTimeout(() => setStage('ranking'), REVEAL_MS)
+    return () => {
+      window.clearTimeout(landing)
+      window.clearTimeout(toRanking)
+    }
+  }, [stage, roundIndex, session])
+
+  // Ranking: music pauses behind a fanfare, then the sleigh returns for the next round or the village ends.
+  useEffect(() => {
+    if (stage !== 'ranking') return
+    pauseMusic()
+    playSound('win')
+    const timer = window.setTimeout(() => {
+      if (roundIndex < GIFT_PHASES.length - 1) {
+        setRoundIndex(roundIndex + 1)
+        beginRound()
+      } else {
+        setStage('winner')
+      }
+    }, RANKING_MS)
+    return () => window.clearTimeout(timer)
+  }, [stage, roundIndex, pauseMusic, playSound, beginRound])
+
+  useEffect(() => {
+    if (stage !== 'winner') return
+    pauseMusic()
+    playWinnerSong()
+    const timer = window.setTimeout(() => setStage('finished'), WINNER_MS)
+    return () => {
+      window.clearTimeout(timer)
+      stopWinnerSong()
+    }
+  }, [stage, pauseMusic, playWinnerSong, stopWinnerSong])
+
+  function removeBomb(id: number) {
+    setBombs(previous => previous.filter(bomb => bomb.id !== id))
+  }
+
+  function hitGrinchBomb(id: number) {
+    removeBomb(id)
+    pointsRef.current = Math.max(0, pointsRef.current - GRINCH_PENALTY)
+    setRoundPoints(pointsRef.current)
+    setBanked(previous => Math.max(0, previous - GRINCH_PENALTY))
+    setSeats(previous => previous.map(seat => seat.isYou ? { ...seat, points: Math.max(0, seat.points - GRINCH_PENALTY) } : seat))
+    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([90, 40, 140, 50, 220])
+    playSound('fall')
+  }
+
+  function tapGift(event: MouseEvent<HTMLButtonElement>) {
+    if (stage !== 'playing') return
+    const frame = frameRef.current?.getBoundingClientRect()
+    const balance = balanceRef.current?.getBoundingClientRect()
+    const target = event.currentTarget.getBoundingClientRect()
+    if (frame && balance && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const x = (event.detail ? event.clientX : target.left + target.width / 2) - frame.left
+      const y = (event.detail ? event.clientY : target.top + target.height / 2) - frame.top
+      const dx = balance.left + balance.width / 2 - frame.left - x
+      const dy = balance.top + balance.height / 2 - frame.top - y
+      setEffects(previous => [...previous.slice(-19), { id: nextEffectId.current++, x, y, dx, dy }])
+    }
+    pointsRef.current += TAP_POINTS
+    tapsRef.current += 1
+    setRoundPoints(pointsRef.current)
+    setTaps(tapsRef.current)
+    setBanked(previous => previous + TAP_POINTS)
+    setSeats(previous => previous.map(seat => seat.isYou ? { ...seat, points: seat.points + TAP_POINTS } : seat))
+    if (balanceRef.current) gsap.fromTo(balanceRef.current, { scale: 1.08 }, { scale: 1, duration: 0.16, ease: 'power2.out', overwrite: true })
+    if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8)
+    playSound('tap')
+  }
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    void navigator.serviceWorker.register('/sw.js').catch(() => {})
+  }, [])
+
+  return (
+    <main className="game-page font-sans">
+      <div className="game-frame" ref={frameRef}>
+        <div className="scene-background" aria-hidden="true" />
+        <div className="snow snow-one" aria-hidden="true" />
+        <div className="snow snow-two" aria-hidden="true" />
+        {!summaryVisible && (
+          <div key={session} className="sleigh-flight" aria-hidden="true"><img src="/sleigh.webp" alt="" decoding="async" /></div>
+        )}
+        {stage === 'falling' && <img className="falling-gift" src={phase.closed} alt="" decoding="async" />}
+        <div className="score-effects" aria-hidden="true">
+          {effects.map(effect => (
+            <div
+              key={effect.id}
+              className="score-effect"
+              style={{ left: effect.x, top: effect.y, '--dx': `${effect.dx}px`, '--dy': `${effect.dy}px` } as CSSProperties}
+              onAnimationEnd={() => setEffects(previous => previous.filter(item => item.id !== effect.id))}
+            >
+              <span className="flying-coin">★</span><strong>+10</strong>
+            </div>
+          ))}
+          {coins.map(coin => (
+            <span
+              key={coin.id}
+              className="tb-coin"
+              style={{ left: coin.x, top: coin.y, animationDelay: `${coin.delay}ms`, '--dx': `${coin.dx}px`, '--dy': `${coin.dy}px` } as CSSProperties}
+            >
+              TB
+            </span>
+          ))}
+        </div>
+        {stage === 'playing' && bombs.map(bomb => (
+          <button
+            key={bomb.id}
+            type="button"
+            className="grinch-bomb"
+            style={{ left: `${bomb.x}%`, '--bomb-fall': `${bomb.fall}ms` } as CSSProperties}
+            aria-label="Grinch bomb. Tapping it costs 500 points"
+            onAnimationEnd={event => { if (event.target === event.currentTarget) removeBomb(bomb.id) }}
+            onClick={() => hitGrinchBomb(bomb.id)}
+          >
+            <span className="bomb-fuse"><span className="bomb-spark" /></span>
+            <span className="bomb-cap" />
+            <span className="bomb-body"><span className="bomb-shine" /><span className="bomb-badge">G</span></span>
+          </button>
+        ))}
+        <header className="top-bar">
+          <div className="player-chip panel"><div className="avatar">J</div><div className="player-copy"><strong>Player <Crown size={13} fill="currentColor" /></strong><span>Christmas Explorer</span></div></div>
+          <div className="coins-chip panel" ref={balanceRef}><span className="coin"><Star size={15} fill="currentColor" /></span><strong>{banked.toLocaleString('en-US')}</strong><span className="coin-label">points</span></div>
+          <RoomPicker
+            village={village}
+            seats={seats.length}
+            capacity={VILLAGE_SIZE}
+            onJoin={stage === 'finished' ? startNextVillage : undefined}
+          />
+        </header>
+
+        <h1 className="sr-only">Santa Hunt — Gift Hunt</h1>
+
+        <section className={`game-content ${summaryVisible ? 'is-ranking' : ''}`} aria-label="Gift hunt">
+          <div className="story-row">
+            <div className="wood-sign"><span>THE HUNT IS OPEN</span><strong>The sleigh<br />takes off...</strong><small>A gift is waiting for you!</small></div>
+            <div className="phase-sign">
+              <span className="phase-icon"><Sparkles size={17} /></span>
+              <div><strong>{statusCopy[stage].title}</strong><span>{statusCopy[stage].text}</span></div>
+            </div>
+          </div>
+          <div className="countdown-space" aria-live="polite">
+            {stage === 'countdown' ? <div className="countdown"><span>{countdown}</span><small>READY?</small></div>
+              : stage === 'playing' ? <div className="go-label">LET&apos;S GO!</div>
+              : stage === 'lobby' ? <div className="go-label">{assetsReady ? 'Waiting for players' : 'Loading...'}</div>
+              : null}
+          </div>
+          <div className="gift-area" ref={giftAreaRef}>
+            {GIFT_STAGES.includes(stage) && (
+              <GiftScene
+                key={session}
+                size={GIFT_SIZE}
+                src={giftSrc}
+                tapKey={taps}
+                opened={broken}
+              />
+            )}
+            <button type="button" className="gift-hit" aria-label="Tap the gift to earn 10 points" disabled={stage !== 'playing'} onClick={tapGift} />
+            {stage === 'playing' && <div className="tap-hint"><Hand size={20} /><span>Tap the gift<br />as fast as you can!</span><b>+10 pts / tap</b></div>}
+          </div>
+          <div className="progress-wrap">
+            <div className="progress-title"><span>GIFT OPENING · ROUND {roundIndex + 1}/{GIFT_PHASES.length}</span><strong>{roundPoints.toLocaleString('en-US')} pts</strong></div>
+            <div className="progress-track"><div style={{ width: `${Math.min(elapsed / ROUND_MS, 1) * 100}%` }} /></div>
+            <p className="grinch-legend"><span className="grinch-dot">G</span>Grinch bomb: avoid it, -500 pts if tapped</p>
+          </div>
+        </section>
+
+        {stage === 'winner' && (
+          <WinnerCelebration
+            name={sortedSeats[0].name}
+            points={sortedSeats[0].points}
+            villageNumber={village}
+          />
+        )}
+
+        {stage === 'ranking' && (
+          <div className="ranking-overlay">
+            <RankingModal eyebrow={`Round ${roundIndex + 1} of ${GIFT_PHASES.length}`} title="Ranking" players={sortedSeats} />
+          </div>
+        )}
+
+        {stage === 'intro' && (
+          <div className="start-screen">
+            <p className="start-kicker">Santa Hunt</p>
+            <h2>La chasse aux cadeaux</h2>
+            <p>Trois cadeaux, 20 secondes chacun. Tape pour gagner des points.</p>
+            <button id="bouton-jouer" type="button" className="play-button" onClick={startGame}>JOUER</button>
+          </div>
+        )}
+
+        <div className="bottom-area">
+          <div className="bottom-controls">
+            <div className="prize-panel panel"><Gift size={26} fill="currentColor" /><div><span>Prize to win</span><strong>{prize.toLocaleString('en-US')}</strong></div></div>
+            <button type="button" className="claim-button" disabled={stage !== 'finished' || claimed} onClick={() => setClaimed(true)}>{claimed && <Check size={18} strokeWidth={3} />}<span>{claimed ? 'Claimed' : 'Claim'}</span></button>
+            <button type="button" className="icon-button panel" aria-label={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} title={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} aria-pressed={sound} onClick={toggleSound}>{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>
+          </div>
+          <p className="demo-note">DEMO VERSION · Village of {VILLAGE_SIZE} players · Points are not real winnings<br />Music: <a href="https://incompetech.com/music/royalty-free/" target="_blank" rel="noreferrer">Jingle Bells, Kevin MacLeod</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
+          <BottomNav />
+        </div>
+      </div>
+      <div className="outside-note">A small hunt, lots of magic. <span>Playable demo</span></div>
+    </main>
+  )
+}
