@@ -13,7 +13,7 @@ button { font: inherit; cursor: pointer; }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .game-page { min-height: 100dvh; display: flex; align-items: center; justify-content: center; flex-direction: column; background: radial-gradient(ellipse at center, #16346d 0, #061438 70%); }
 .game-frame { position: relative; isolation: isolate; overflow: hidden; width: min(100%, 520px); min-height: 850px; height: min(100dvh, 1050px); background: #14316a; box-shadow: 0 0 75px #0009; }
-.scene-background { position: absolute; inset: 0; z-index: -3; background: url('/winter-hunt-background.png') center center / 100% 100% no-repeat; }
+.scene-background { position: absolute; inset: 0; z-index: -3; background: url('/village-noel-background.png') center center / 100% 100% no-repeat; }
 .snow { pointer-events: none; position: absolute; inset: -100% 0 0; z-index: -1; opacity: .7; background-image: radial-gradient(3px 3px at 12% 20%, #fff 98%, transparent), radial-gradient(2.5px 2.5px at 47% 38%, #fff 98%, transparent), radial-gradient(2px 2px at 78% 18%, #fff 98%, transparent), radial-gradient(3px 3px at 88% 68%, #fff 98%, transparent), radial-gradient(2px 2px at 27% 78%, #fff 98%, transparent); background-size: 220px 240px; animation: snowfall 18s linear infinite; }
 .snow-two { opacity: .3; transform: scale(1.3); animation-duration: 26s; }
 @keyframes snowfall { to { background-position: 40px 480px; } }
@@ -170,10 +170,10 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .room-list strong { color: #fff; font-weight: 900; }
 .room-list span { color: #cfe0ff; font-size: 10px; }
 .room-list button { flex: none; padding: 5px 9px; border-radius: 9px; font-size: 10px; font-weight: 900; color: #fff; background: #17a03acc; border: 1px solid #b6f5c4; }
-.bottom-nav { position: relative; width: min(100%, 400px); margin: 0 auto; aspect-ratio: 960 / 320; }
-.bottom-nav-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.bottom-nav-items { position: absolute; inset: 36% 17% 20%; display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; padding: 0; list-style: none; }
-.bottom-nav-item { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: transparent; border: 0; color: #dbe8ff; font-size: 11px; font-weight: 800; cursor: pointer; }
+.bottom-nav { position: relative; width: min(100%, 300px); margin: 0 auto; }
+.bottom-nav-items { display: flex; align-items: flex-start; justify-content: center; gap: 24px; margin: 0; padding: 0; list-style: none; }
+.bottom-nav-items li { flex: 1; min-width: 0; }
+.bottom-nav-item { min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: transparent; border: 0; color: #dbe8ff; font-size: 11px; font-weight: 800; line-height: 1.1; text-align: center; text-decoration: none; text-shadow: 0 1px 4px #000; cursor: pointer; }
 .bottom-nav-item:focus-visible { outline: 2px solid #ffd46d; outline-offset: 3px; border-radius: 10px; }
 .bottom-nav-icon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: radial-gradient(circle at 35% 30%, #2d5fc0 0, #0b2764 70%); border: 1.5px solid #e9b84a; box-shadow: 0 2px 4px #000a; }
 .bottom-nav-item[aria-current='page'] { color: #ffdc4b; }
@@ -339,3 +339,32 @@ html:fullscreen .game-page, html:-webkit-full-screen .game-page { width: 100%; m
   .bottom-nav-icon { width: 30px; height: 30px; }
   .bottom-nav-item { gap: 2px; font-size: 10px; }
 }
+
+.bottom-area { z-index: 41; }
+.start-screen ~ .bottom-area .bottom-controls { visibility: hidden; }
+.bottom-nav-icon { width: 44px; height: 44px; }
+.secondary-frame { min-height: 100dvh; }
+.secondary-frame .scene-background::after { content: ''; position: absolute; inset: 0; background: #061438a8; }
+.secondary-content { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; padding: max(38px, env(safe-area-inset-top)) 18px 12px; text-align: center; }
+.secondary-kicker { color: #ffde4c; font-size: 11px; font-weight: 1000; letter-spacing: .2em; }
+.secondary-content h1 { margin: 0; color: #fffaf0; font-family: var(--font-playfair), Georgia, serif; font-size: clamp(32px, 10vw, 46px); font-style: italic; line-height: 1.1; text-shadow: 0 3px 0 #9a1b16; }
+.secondary-intro { max-width: 320px; margin: 0; color: #fffaf0; font-size: 14px; font-weight: 700; line-height: 1.45; text-shadow: 0 2px 5px #061438; }
+.task-list { display: flex; flex-direction: column; gap: 10px; width: min(100%, 360px); margin-top: 8px; }
+.task-card { display: flex; align-items: center; gap: 11px; padding: 13px 12px; color: #fffaf0; text-align: left; text-decoration: none; border: 2px solid #f7c955; border-radius: 14px; background: #081e53ed; box-shadow: 0 3px 0 #ad5a15, 0 6px 16px #0008; }
+.task-card > svg { flex: none; color: #ffde4c; }
+.task-card:focus-visible, .invite-actions button:focus-visible, .invite-actions input:focus-visible { outline: 3px solid #fffaf0; outline-offset: 3px; }
+.task-icon, .invite-icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; color: #ffde4c; border: 1px solid #f7c955; border-radius: 50%; background: #0b2764; }
+.task-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.task-copy strong { font-size: 14px; line-height: 1.2; }
+.task-copy span { color: #dbe8ff; font-size: 12px; line-height: 1.3; }
+.secondary-note { max-width: 310px; margin: 4px 0 0; color: #dbe8ff; font-size: 12px; line-height: 1.4; text-shadow: 0 2px 4px #061438; }
+.invite-icon { width: 60px; height: 60px; margin-top: 4px; border-width: 2px; box-shadow: 0 3px 0 #ad5a15, 0 6px 16px #0008; }
+.invite-actions { display: flex; flex-direction: column; gap: 8px; width: min(100%, 350px); margin-top: 6px; text-align: left; }
+.invite-actions label { color: #fffaf0; font-size: 13px; font-weight: 900; }
+.invite-link-row { display: flex; overflow: hidden; border: 2px solid #f7c955; border-radius: 12px; background: #081e53ed; }
+.invite-link-row input { flex: 1; min-width: 0; padding: 11px; color: #fffaf0; font: inherit; font-size: 13px; border: 0; background: transparent; }
+.invite-link-row button { display: grid; place-items: center; width: 48px; border: 0; border-left: 1px solid #f7c955; color: #ffde4c; background: #0b2764; }
+.share-button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border: 2px solid #ffd46d; border-radius: 12px; color: #fffaf0; font-weight: 1000; background: #ad2119; box-shadow: 0 3px 0 #4a0b0b; }
+.share-button:disabled, .invite-link-row button:disabled { opacity: .5; }
+.share-status { min-height: 18px; margin: 0; color: #ffde4c; font-size: 12px; font-weight: 800; text-align: center; }
+.secondary-frame .bottom-area { width: 100%; margin: auto 0 max(15px, env(safe-area-inset-bottom)); padding: 8px 8px 0; }
