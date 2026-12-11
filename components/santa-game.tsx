@@ -33,7 +33,11 @@ const REVEAL_MS = COIN_LANDING_MS + 2_000
 const RANKING_MS = 5_000
 const WINNER_MS = 15_000
 const COIN_COUNT = 10
-const GIFT_SIZE = 230
+const STARTING_WALLET_BALANCE_CENTS = 1_500
+const VILLAGE_ENTRY_COST_CENTS = 100
+const WINNER_SHARE_PERCENT = 80
+const WINNER_PAYOUT_CENTS = (VILLAGE_SIZE * VILLAGE_ENTRY_COST_CENTS * WINNER_SHARE_PERCENT) / 100
+const GIFT_SIZE = 200
 const TAP_POINTS = 10
 const GRINCH_PENALTY = 500
 const PRIZES = [250, 500, 1000]
@@ -92,6 +96,7 @@ export default function SantaGame() {
   const [elapsed, setElapsed] = useState(0)
   const [taps, setTaps] = useState(0)
   const [banked, setBanked] = useState(0)
+  const [walletBalanceCents, setWalletBalanceCents] = useState(STARTING_WALLET_BALANCE_CENTS)
   const [effects, setEffects] = useState<ScoreEffect[]>([])
   const [bombs, setBombs] = useState<Bomb[]>([])
   const [giftLevel, setGiftLevel] = useState(0)
@@ -119,7 +124,7 @@ export default function SantaGame() {
   const roundSceneVisible = ROUND_SCENE_STAGES.includes(stage)
   const showWaitingPanels = (!hasStartedPlaying && !roundSceneVisible) || stage === 'finished'
   const statusCopy: Record<Stage, { title: string; text: string }> = {
-    intro: { title: 'SANTA HUNT', text: 'Appuie sur JOUER pour lancer la partie' },
+    intro: { title: 'SANTA HUNT', text: 'Mise de 1 $ pour entrer dans le village' },
     lobby: { title: 'SEATS FILLING', text: assetsReady ? `${seats.length}/${VILLAGE_SIZE} explorers seated` : 'Loading the gifts...' },
     flight: { title: 'GET SET!', text: 'Santa is arriving!' },
     falling: { title: 'GET SET!', text: 'A gift is falling from the sky!' },
@@ -172,6 +177,8 @@ export default function SantaGame() {
   }
 
   function startGame() {
+    if (stage !== 'intro' || walletBalanceCents < VILLAGE_ENTRY_COST_CENTS) return
+    setWalletBalanceCents(balance => balance - VILLAGE_ENTRY_COST_CENTS)
     requestGameFullscreen()
     primeSound()
     setStage('lobby')
@@ -184,6 +191,12 @@ export default function SantaGame() {
     setRoundIndex(0)
     setClaimed(false)
     setStage('lobby')
+  }
+
+  function enterNextVillage() {
+    if (stage !== 'finished' || walletBalanceCents < VILLAGE_ENTRY_COST_CENTS) return
+    setWalletBalanceCents(balance => balance - VILLAGE_ENTRY_COST_CENTS)
+    startNextVillage()
   }
 
   // Seats fill with other explorers one by one; the round starts once the village is full and assets are ready.
@@ -337,6 +350,9 @@ export default function SantaGame() {
         setRoundIndex(roundIndex + 1)
         beginRound()
       } else {
+        if (playerWonRound) {
+          setWalletBalanceCents(balance => balance + WINNER_PAYOUT_CENTS)
+        }
         setStage('winner')
       }
     }, RANKING_MS)
@@ -449,40 +465,46 @@ export default function SantaGame() {
           </div>
           <div className="header-balance-group">
             <div className="coins-chip panel" ref={balanceRef}><span className="coin"><Star size={15} fill="currentColor" /></span><strong>{banked.toLocaleString('en-US')}</strong><span className="coin-label">points</span></div>
-            <RoomPicker onJoin={stage === 'finished' ? startNextVillage : undefined} />
+            <RoomPicker
+              balance={walletBalanceCents / 100}
+              onJoin={stage === 'finished' && walletBalanceCents >= VILLAGE_ENTRY_COST_CENTS ? enterNextVillage : undefined}
+            />
           </div>
         </header>
 
         <h1 className="sr-only">Santa Hunt — Gift Hunt</h1>
         <p className="sr-only">The hunt is open. Tap the gift as fast as you can for 10 points per tap.</p>
 
-        <section className={`game-content ${showWaitingPanels ? 'is-waiting' : ''} ${roundSceneVisible ? 'is-round' : ''} ${summaryVisible && stage !== 'finished' ? 'is-ranking' : ''}`} aria-label="Gift hunt">
-          {stage !== 'ranking' && (
-            <div className="story-row">
-              <VillageStatus village={village} seats={seats.length} capacity={VILLAGE_SIZE} />
-              <div className="phase-sign">
-                <span className="phase-icon"><Sparkles size={17} /></span>
-                <div><strong>{statusCopy[stage].title}</strong><span>{statusCopy[stage].text}</span></div>
+        <section className={`game-content ${showWaitingPanels ? 'is-waiting' : ''} ${roundSceneVisible ? 'is-round' : ''} ${stage === 'finished' ? 'is-finished' : ''} ${summaryVisible && stage !== 'finished' ? 'is-ranking' : ''}`} aria-label="Gift hunt">
+          <div className={`game-overview ${roundSceneVisible ? 'has-live-scores' : ''}`}>
+            {roundSceneVisible && (
+              <aside className={`live-scores ${stage === 'falling' || stage === 'countdown' ? 'is-hidden' : ''}`} aria-label="Live demo scores">
+                <strong className="live-scores-title">LIVE <Coins size={13} aria-hidden="true" /></strong>
+                <ul>
+                  {sortedSeats.map(player => (
+                    <li key={player.id} className={player.isYou ? 'is-you' : undefined}>
+                      <span>{player.name}{player.isYou ? ' (you)' : ''}</span>
+                      <b>{player.points.toLocaleString('en-US')}</b>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
+            )}
+            {stage !== 'ranking' && stage !== 'winner' && (
+              <div className="story-row">
+                <VillageStatus village={village} seats={seats.length} capacity={VILLAGE_SIZE} />
+                <div className="phase-sign">
+                  <span className="phase-icon"><Sparkles size={17} /></span>
+                  <div><strong>{statusCopy[stage].title}</strong><span>{statusCopy[stage].text}</span></div>
+                </div>
               </div>
-            </div>
-          )}
-          {roundSceneVisible && (
-            <aside className={`live-scores ${stage === 'falling' || stage === 'countdown' ? 'is-hidden' : ''}`} aria-label="Live demo scores">
-              <strong className="live-scores-title">LIVE <Coins size={13} aria-hidden="true" /></strong>
-              <ul>
-                {sortedSeats.map(player => (
-                  <li key={player.id} className={player.isYou ? 'is-you' : undefined}>
-                    <span>{player.name}{player.isYou ? ' (you)' : ''}</span>
-                    <b>{player.points.toLocaleString('en-US')}</b>
-                  </li>
-                ))}
-              </ul>
-            </aside>
-          )}
+            )}
+          </div>
           <div className="countdown-space" aria-live="polite">
             {stage === 'countdown' ? <div className="countdown"><span>{countdown}</span><small>READY?</small></div>
               : stage === 'playing' ? <div className="go-label">LET&apos;S GO!</div>
               : stage === 'lobby' ? <div className="go-label">{assetsReady ? 'Waiting for players' : 'Loading...'}</div>
+              : stage === 'finished' ? <div className="go-label">Waiting for players</div>
               : null}
           </div>
           <div className="gift-area" ref={giftAreaRef}>
@@ -500,6 +522,22 @@ export default function SantaGame() {
               )}
               <button type="button" className="gift-hit" aria-label="Tap the gift to earn 10 points" disabled={stage !== 'playing'} onClick={tapGift} />
             </div>
+            {stage === 'finished' && (
+              <div className="finished-entry-overlay">
+                <button
+                  type="button"
+                  className="finished-entry-button"
+                  disabled={walletBalanceCents < VILLAGE_ENTRY_COST_CENTS}
+                  onClick={enterNextVillage}
+                >
+                  <span>Entrer dans le village</span>
+                  <strong>1 $</strong>
+                </button>
+                {walletBalanceCents < VILLAGE_ENTRY_COST_CENTS && (
+                  <span className="entry-insufficient">Solde insuffisant</span>
+                )}
+              </div>
+            )}
           </div>
           {roundSceneVisible && <p className="grinch-legend"><span className="grinch-dot">G</span>Grinch bomb: avoid it, -500 pts if tapped</p>}
         </section>
@@ -514,13 +552,6 @@ export default function SantaGame() {
 
         {stage === 'ranking' && (
           <div className="ranking-overlay">
-            <div className="ranking-village">
-              <VillageStatus village={village} seats={seats.length} capacity={VILLAGE_SIZE} />
-              <div className="phase-sign">
-                <span className="phase-icon"><Sparkles size={17} /></span>
-                <div><strong>{statusCopy[stage].title}</strong><span>{statusCopy[stage].text}</span></div>
-              </div>
-            </div>
             <RankingModal eyebrow={`Round ${roundIndex + 1} of ${GIFT_PHASES.length}`} title="Ranking" players={sortedSeats} />
           </div>
         )}
@@ -530,7 +561,8 @@ export default function SantaGame() {
             <p className="start-kicker">Santa Hunt</p>
             <h2>La chasse aux cadeaux</h2>
             <p>Trois cadeaux, 20 secondes chacun. Tape pour gagner des points.</p>
-            <button id="bouton-jouer" type="button" className="play-button" onClick={startGame}>JOUER</button>
+            <button id="bouton-jouer" type="button" className="play-button" disabled={walletBalanceCents < VILLAGE_ENTRY_COST_CENTS} onClick={startGame}>JOUER — 1 $</button>
+            {walletBalanceCents < VILLAGE_ENTRY_COST_CENTS && <p className="entry-insufficient">Solde insuffisant</p>}
             <p className="start-credits">Music: <a href="https://incompetech.com/music/royalty-free/" target="_blank" rel="noreferrer">Jingle Bells, Kevin MacLeod</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
           </div>
         )}

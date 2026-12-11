@@ -3,7 +3,7 @@
 import { Plus, Users } from 'lucide-react'
 
 type VillageStatusProps = { village: number; seats: number; capacity: number }
-type RoomPickerProps = { onJoin?: () => void }
+type RoomPickerProps = { balance: number; onJoin?: () => void }
 
 export function VillageStatus({ village, seats, capacity }: VillageStatusProps) {
   return (
@@ -14,10 +14,10 @@ export function VillageStatus({ village, seats, capacity }: VillageStatusProps) 
   )
 }
 
-export default function RoomPicker({ onJoin }: RoomPickerProps) {
+export default function RoomPicker({ balance, onJoin }: RoomPickerProps) {
   return (
     <div className="wallet-pill panel">
-      <span className="wallet-balance">0.00 $</span>
+      <span className="wallet-balance">{balance.toFixed(2)} $</span>
       <button
         type="button"
         className="room-add-button"
