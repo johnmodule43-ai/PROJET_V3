@@ -4,7 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 type GuidedTourProps = { active: boolean; onComplete: () => void; onStepChange: (step: number) => void }
 type TourStep = { selector: string; text: string; position: 'below' | 'above' }
-type Spotlight = { x: number; y: number; width: number; height: number }
+type Spotlight = { x: number; y: number; width: number; height: number; radius: number }
 type DialogPosition = { left: number; top: number }
 
 const HAND_IMAGE = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Main%20lev%C3%A9%20pointant%20vers%20le%20haut-1udZi82AdRODlrWIINuN0kxUoVEYEf.png'
@@ -13,8 +13,8 @@ const DIALOG_WIDTH = 280
 const DIALOG_HEIGHT = 150
 
 const steps: TourStep[] = [
-  { selector: '.avatar', text: 'Changez votre photo de profil ici.', position: 'below' },
-  { selector: '.room-add-button', text: 'Le bouton + vous permet de rejoindre un autre village après la partie.', position: 'below' },
+  { selector: '.player-chip', text: 'Changez votre photo de profil ici.', position: 'below' },
+  { selector: '.wallet-pill', text: 'Le bouton + vous permet de rejoindre un autre village après la partie.', position: 'below' },
   { selector: '.entry-guide', text: 'Rejoignez le village pour prendre votre CADEAU.', position: 'above' },
   { selector: '.claim-button', text: 'Retirez vos gains avec le bouton Withdraw.', position: 'above' },
   { selector: '.gift-area', text: 'Tapotez le cadeau pendant la chasse pour gagner des points.', position: 'above' },
@@ -23,7 +23,7 @@ const steps: TourStep[] = [
 export default function GuidedTour({ active, onComplete, onStepChange }: GuidedTourProps) {
   const [stepIndex, setStepIndex] = useState(0)
   const [viewport, setViewport] = useState({ width: 1, height: 1 })
-  const [spotlight, setSpotlight] = useState<Spotlight>({ x: 0, y: 0, width: 1, height: 1 })
+  const [spotlight, setSpotlight] = useState<Spotlight>({ x: 0, y: 0, width: 1, height: 1, radius: 14 })
   const [dialogPosition, setDialogPosition] = useState<DialogPosition>({ left: 12, top: 12 })
   const nextButtonRef = useRef<HTMLButtonElement>(null)
   const maskId = useId().replace(/:/g, '')
@@ -38,11 +38,15 @@ export default function GuidedTour({ active, onComplete, onStepChange }: GuidedT
       const target = document.querySelector<HTMLElement>(step.selector)
       const rect = target?.getBoundingClientRect()
       const targetRect = rect ?? new DOMRect(width / 2 - 32, height / 2 - 32, 64, 64)
-      const pad = 9
+      // Padding stays under half the 6px gap between header chips so a neighbour never falls inside the frame.
+      const pad = 2
       const targetX = Math.max(0, targetRect.left - pad)
       const targetY = Math.max(0, targetRect.top - pad)
       const targetWidth = Math.min(width - targetX, targetRect.width + pad * 2)
       const targetHeight = Math.min(height - targetY, targetRect.height + pad * 2)
+      const targetRadius = target
+        ? Math.min(parseFloat(getComputedStyle(target).borderTopLeftRadius) || 14, targetHeight / 2, targetWidth / 2) + pad
+        : 14
       const cardWidth = Math.min(DIALOG_WIDTH, width - 24)
       const left = Math.max(12, Math.min(width - cardWidth - 12, targetRect.left + targetRect.width / 2 - cardWidth / 2))
       const preferredTop = step.position === 'below'
@@ -51,7 +55,7 @@ export default function GuidedTour({ active, onComplete, onStepChange }: GuidedT
       const top = Math.max(12, Math.min(height - DIALOG_HEIGHT - 12, preferredTop))
 
       setViewport({ width, height })
-      setSpotlight({ x: targetX, y: targetY, width: targetWidth, height: targetHeight })
+      setSpotlight({ x: targetX, y: targetY, width: targetWidth, height: targetHeight, radius: targetRadius })
       setDialogPosition({ left, top })
     }
 
@@ -102,11 +106,11 @@ export default function GuidedTour({ active, onComplete, onStepChange }: GuidedT
         <defs>
           <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={viewport.width} height={viewport.height}>
             <rect width={viewport.width} height={viewport.height} fill="white" />
-            <rect x={spotlight.x} y={spotlight.y} width={spotlight.width} height={spotlight.height} rx="14" fill="black" />
+            <rect x={spotlight.x} y={spotlight.y} width={spotlight.width} height={spotlight.height} rx={spotlight.radius} fill="black" />
           </mask>
         </defs>
         <rect width={viewport.width} height={viewport.height} fill="#06102b" fillOpacity=".78" mask={`url(#${maskId})`} />
-        <rect x={spotlight.x} y={spotlight.y} width={spotlight.width} height={spotlight.height} rx="14" fill="none" stroke="#ffdc62" strokeWidth="2" />
+        <rect x={spotlight.x} y={spotlight.y} width={spotlight.width} height={spotlight.height} rx={spotlight.radius} fill="none" stroke="#ffdc62" strokeWidth="2" />
       </svg>
       <img
         className="guided-tour-target-hand"
@@ -118,7 +122,10 @@ export default function GuidedTour({ active, onComplete, onStepChange }: GuidedT
       <section className="guided-tour-card" style={{ left: dialogPosition.left, top: dialogPosition.top }}>
         <p className="guided-tour-count" aria-live="polite">{stepIndex + 1}/5</p>
         <p className="guided-tour-text">{step.text}</p>
-        <button ref={nextButtonRef} className="guided-tour-next" type="button" onClick={advanceStep}>Next</button>
+        <div className="guided-tour-actions">
+          <button className="guided-tour-skip" type="button" onClick={onComplete}>Skip</button>
+          <button ref={nextButtonRef} className="guided-tour-next" type="button" onClick={advanceStep}>Next</button>
+        </div>
       </section>
     </div>
   )

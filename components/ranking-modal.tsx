@@ -1,7 +1,17 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Trophy } from 'lucide-react'
 
-export type RankedPlayer = { id: string; name: string; points: number; isYou?: boolean }
+import PlayerTag from './player-tag'
+
+export type RankedPlayer = {
+  id: string
+  name: string
+  points: number
+  isYou?: boolean
+  tag?: number
+  countryCode?: string
+  countryName?: string
+}
 
 type Props = { eyebrow: string; title: string; players: RankedPlayer[]; action?: ReactNode }
 
@@ -19,7 +29,7 @@ export default function RankingModal({ eyebrow, title, players, action }: Props)
           >
             <span className="ranking-rank">{index === 0 ? <Trophy size={12} /> : index + 1}</span>
             <span className="ranking-name">
-              {player.name}
+              <PlayerTag compact name={player.name} tag={player.tag} countryCode={player.countryCode} countryName={player.countryName} />
               {player.isYou && <small>You</small>}
             </span>
             <strong className="ranking-points">{player.points.toLocaleString('en-US')} pts</strong>

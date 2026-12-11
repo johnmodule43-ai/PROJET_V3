@@ -3,13 +3,13 @@
 import { useEffect, useState } from 'react'
 import { Copy, Share2 } from 'lucide-react'
 
-export default function InviteActions() {
+export default function InviteActions({ playerId }: { playerId: number }) {
   const [link, setLink] = useState('')
   const [message, setMessage] = useState('')
 
   useEffect(() => {
-    setLink(`${window.location.origin}/`)
-  }, [])
+    setLink(`${window.location.origin}/join?ref=${playerId}`)
+  }, [playerId])
 
   async function copyLink() {
     try {

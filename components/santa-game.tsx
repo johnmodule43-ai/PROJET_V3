@@ -1,11 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { gsap } from 'gsap'
-import { Check, Clock3, Coins, Crown, Gift, Sparkles, Star, Volume2, VolumeX } from 'lucide-react'
+import { Check, Clock3, Coins, Gift, Sparkles, Star, Volume2, VolumeX } from 'lucide-react'
 import BottomNav from './bottom-nav'
+import ChatDrawer from './chat-drawer'
 import GiftScene from './gift-scene'
 import GuidedTour from './guided-tour'
+import PlayerTag from './player-tag'
 import RankingModal, { type RankedPlayer } from './ranking-modal'
 import RoomPicker, { VillageStatus } from './room-picker'
 import { useChristmasSounds } from './use-christmas-sounds'
@@ -26,7 +28,8 @@ type GiftPhase = {
   reward: { points: number; label: string }
 }
 
-const YOU: RankedPlayer = { id: 'you', name: 'Player', points: 0, isYou: true }
+export type GamePlayer = { id: number; pseudo: string; countryCode: string; countryName: string }
+
 const VILLAGE_SIZE = 10
 const ROUND_MS = 20_000
 const COIN_LANDING_MS = 1_900
@@ -43,7 +46,18 @@ const TAP_POINTS = 10
 const LARGE_BOMB_PENALTY = 10
 const SMALL_BOMB_PENALTY = 5
 const PRIZES = [250, 500, 1000]
-const BOT_NAMES = ['Snowy', 'Elfie', 'Frosty', 'Mia', 'Noel', 'Hugo', 'Pine', 'Olaf', 'Nina']
+const BOT_NAMES = ['Snowy', 'Elfie', 'Frost', 'Mia', 'Noel', 'Hugo', 'Pine', 'Olaf', 'Nina']
+const BOT_COUNTRIES = [
+  { code: 'FR', name: 'France' },
+  { code: 'CA', name: 'Canada' },
+  { code: 'CI', name: "Côte d'Ivoire" },
+  { code: 'BE', name: 'Belgique' },
+  { code: 'SN', name: 'Sénégal' },
+  { code: 'CH', name: 'Suisse' },
+  { code: 'MA', name: 'Maroc' },
+  { code: 'DE', name: 'Allemagne' },
+  { code: 'BR', name: 'Brésil' },
+]
 const GIFT_STAGES: Stage[] = ['lobby', 'falling', 'countdown', 'playing', 'reveal', 'ranking', 'winner', 'finished']
 const ROUND_SCENE_STAGES: Stage[] = ['falling', 'countdown', 'playing', 'reveal']
 const SUMMARY_STAGES: Stage[] = ['ranking', 'winner', 'finished']
@@ -85,12 +99,16 @@ const PRELOAD_IMAGES = [
 
 const random = (min: number, max: number) => min + Math.random() * (max - min)
 
-export default function SantaGame() {
+export default function SantaGame({ player }: { player: GamePlayer }) {
+  const you = useMemo<RankedPlayer>(
+    () => ({ id: 'you', name: player.pseudo, tag: player.id, countryCode: player.countryCode, countryName: player.countryName, points: 0, isYou: true }),
+    [player],
+  )
   const [stage, setStage] = useState<Stage>('intro')
   const [hasStartedPlaying, setHasStartedPlaying] = useState(false)
   const [assetsReady, setAssetsReady] = useState(false)
   const [village, setVillage] = useState(1)
-  const [seats, setSeats] = useState<RankedPlayer[]>([YOU])
+  const [seats, setSeats] = useState<RankedPlayer[]>([you])
   const [playerLevel, setPlayerLevel] = useState(1)
   const [roundIndex, setRoundIndex] = useState(0)
   const [session, setSession] = useState(0)
@@ -123,6 +141,10 @@ export default function SantaGame() {
   const broken = giftLevel === 2
   const giftSrc = [phase.closed, phase.cracked, phase.opened][giftLevel]
   const sortedSeats = [...seats].sort((a, b) => b.points - a.points)
+  const chatBots = useMemo(
+    () => seats.filter(seat => !seat.isYou && seat.tag !== undefined).map(seat => ({ id: seat.id, name: seat.name, tag: seat.tag as number, countryCode: seat.countryCode })),
+    [seats],
+  )
   const playerWonRound = sortedSeats[0]?.isYou === true
   const prize = PRIZES[(village - 1) % PRIZES.length]
   const summaryVisible = SUMMARY_STAGES.includes(stage)
@@ -196,7 +218,7 @@ export default function SantaGame() {
   function startNextVillage() {
     setHasStartedPlaying(false)
     setVillage(previous => previous + 1)
-    setSeats([YOU])
+    setSeats([you])
     setRoundIndex(0)
     setClaimed(false)
     setStage('lobby')
@@ -214,7 +236,18 @@ export default function SantaGame() {
     const timer = window.setTimeout(() => {
       if (seats.length < VILLAGE_SIZE) {
         const index = seats.length
-        setSeats(previous => [...previous, { id: `bot-${village}-${index}`, name: BOT_NAMES[(index - 1) % BOT_NAMES.length], points: 0 }])
+        const country = BOT_COUNTRIES[(index - 1 + village) % BOT_COUNTRIES.length]
+        setSeats(previous => [
+          ...previous,
+          {
+            id: `bot-${village}-${index}`,
+            name: BOT_NAMES[(index - 1) % BOT_NAMES.length],
+            tag: 1000 + village * 10 + index,
+            countryCode: country.code,
+            countryName: country.name,
+            points: 0,
+          },
+        ])
       } else {
         beginRound()
       }
@@ -299,18 +332,23 @@ export default function SantaGame() {
   useEffect(() => {
     if (stage !== 'playing') return
     const pacing = BOMB_PACING[roundIndex]
+    // One scheduler for both kinds, same fall speed: bombs arrive strictly one after another, evenly spaced.
+    const gap = Math.round(pacing.every * 0.65)
+    let nextIsTrap = false
+    let lastLargeX = 50
     const timer = window.setInterval(() => {
       const id = nextBombId.current++
-      setBombs(previous => [...previous.slice(-5), { id, kind: 'large', x: random(8, 88), fall: pacing.fall }])
-    }, pacing.every)
-    const smallTimer = window.setInterval(() => {
-      const id = nextBombId.current++
-      setBombs(previous => [...previous.slice(-7), { id, kind: 'small', x: lastTapXPercent.current, fall: Math.max(1200, pacing.fall * 0.72) }])
-    }, 1750)
-    return () => {
-      window.clearInterval(timer)
-      window.clearInterval(smallTimer)
-    }
+      if (nextIsTrap) {
+        setBombs(previous => [...previous.slice(-9), { id, kind: 'small', x: lastTapXPercent.current, fall: pacing.fall }])
+      } else {
+        let x = random(8, 88)
+        while (Math.abs(x - lastLargeX) < 22) x = random(8, 88)
+        lastLargeX = x
+        setBombs(previous => [...previous.slice(-9), { id, kind: 'large', x, fall: pacing.fall }])
+      }
+      nextIsTrap = !nextIsTrap
+    }, gap)
+    return () => window.clearInterval(timer)
   }, [stage, roundIndex])
 
   // Reveal: only the bonus points fly into the balance; the gift stays in place.
@@ -465,22 +503,28 @@ export default function SantaGame() {
           <button
             key={bomb.id}
             type="button"
-            className={`grinch-bomb ${bomb.kind === 'small' ? 'is-small' : ''}`}
+            className={`grinch-bomb ${bomb.kind === 'small' ? 'is-trap' : ''}`}
             style={{ left: `${bomb.x}%`, '--bomb-fall': `${bomb.fall}ms` } as CSSProperties}
             aria-label={`${bomb.kind === 'small' ? 'Small targeted bomb' : 'Large Grinch bomb'}. Tapping it costs ${bomb.kind === 'small' ? SMALL_BOMB_PENALTY : LARGE_BOMB_PENALTY} points`}
             onAnimationEnd={event => { if (event.target === event.currentTarget) removeBomb(bomb.id) }}
             onClick={() => hitGrinchBomb(bomb.id, bomb.kind)}
           >
-            <span className="bomb-fuse"><span className="bomb-spark" /></span>
-            <span className="bomb-cap" />
-            <span className="bomb-body"><span className="bomb-shine" /><span className="bomb-badge">{bomb.kind === 'small' ? '5' : '10'}</span></span>
+            {bomb.kind === 'small' ? (
+              <img className="grinch-trap-image" src="/icons/devil-trap.png" alt="" width={96} height={96} draggable={false} />
+            ) : (
+              <>
+                <span className="bomb-fuse"><span className="bomb-spark" /></span>
+                <span className="bomb-cap" />
+                <span className="bomb-body"><span className="bomb-shine" /><span className="bomb-badge">10</span></span>
+              </>
+            )}
           </button>
         ))}
         <header className="top-bar">
           <div className="player-chip panel">
             <div className="avatar"><img src="/player-avatar-photo.jpg" alt="" width="44" height="44" /></div>
             <div className="player-copy">
-              <strong>Player <Crown size={13} fill="currentColor" /></strong>
+              <strong><PlayerTag name={player.pseudo} tag={player.id} countryCode={player.countryCode} countryName={player.countryName} /></strong>
               <span>Niv. {playerLevel}</span>
             </div>
           </div>
@@ -504,7 +548,7 @@ export default function SantaGame() {
                 <ul>
                   {sortedSeats.map(player => (
                     <li key={player.id} className={player.isYou ? 'is-you' : undefined}>
-                      <span>{player.name}{player.isYou ? ' (you)' : ''}</span>
+                      <span><PlayerTag name={player.name} tag={player.tag} /></span>
                       <b>{player.points.toLocaleString('en-US')}</b>
                     </li>
                   ))}
@@ -566,7 +610,7 @@ export default function SantaGame() {
 
         {stage === 'winner' && (
           <WinnerCelebration
-            name={sortedSeats[0].name}
+            name={`${sortedSeats[0].name}#${sortedSeats[0].tag}`}
             points={sortedSeats[0].points}
             villageNumber={village}
           />
@@ -603,6 +647,7 @@ export default function SantaGame() {
             <BottomNav />
           </div>
         )}
+        {stage !== 'intro' && <ChatDrawer playerId={player.id} village={village} bots={chatBots} />}
         <GuidedTour active={showGuidedTour} onComplete={completeGuidedTour} onStepChange={setGuidedTourStep} />
       </div>
       <div className="outside-note">A small hunt, lots of magic. <span>Playable demo</span></div>
