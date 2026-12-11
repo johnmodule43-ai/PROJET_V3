@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 type Sound = 'sleigh' | 'fall' | 'land' | 'ready' | 'tap' | 'win'
 type Note = { frequency: number; delay: number; duration: number; volume: number }
 
+const MUSIC_VOLUME = 0.28
+
 const sounds: Record<Sound, Note[]> = {
   sleigh: [
     { frequency: 784, delay: 0, duration: .28, volume: .075 },
@@ -118,7 +120,7 @@ export function useChristmasSounds() {
       const music = musicRef.current ?? new Audio('/jingle-bells.mp3')
       musicRef.current = music
       music.loop = true
-      music.volume = .28
+      music.volume = MUSIC_VOLUME
       const start = () => { void music.play().catch(() => {}) }
       if (context.state === 'running') start()
       else void context.resume().then(start).catch(() => {})
@@ -156,7 +158,7 @@ export function useChristmasSounds() {
       const music = musicRef.current ?? new Audio('/jingle-bells.mp3')
       musicRef.current = music
       music.loop = true
-      music.volume = .28
+      music.volume = MUSIC_VOLUME
       void music.play().catch(() => {
         if (activationRef.current === activation) {
           enabledRef.current = false
@@ -198,6 +200,7 @@ export function useChristmasSounds() {
     if (!enabledRef.current) return
     const song = winnerSongRef.current ?? new Audio('/audio/fin-de-feu.mp3')
     winnerSongRef.current = song
+    song.volume = MUSIC_VOLUME
     song.currentTime = 0
     void song.play().catch(() => {})
   }, [])
