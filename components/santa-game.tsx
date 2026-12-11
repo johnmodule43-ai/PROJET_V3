@@ -5,6 +5,7 @@ import { gsap } from 'gsap'
 import { Check, Clock3, Coins, Crown, Gift, Sparkles, Star, Volume2, VolumeX } from 'lucide-react'
 import BottomNav from './bottom-nav'
 import GiftScene from './gift-scene'
+import GuidedTour from './guided-tour'
 import RankingModal, { type RankedPlayer } from './ranking-modal'
 import RoomPicker, { VillageStatus } from './room-picker'
 import { useChristmasSounds } from './use-christmas-sounds'
@@ -12,7 +13,7 @@ import WinnerCelebration from './winner-celebration'
 
 type Stage = 'intro' | 'lobby' | 'flight' | 'falling' | 'countdown' | 'playing' | 'reveal' | 'ranking' | 'winner' | 'finished'
 type ScoreEffect = { id: number; x: number; y: number; dx: number; dy: number }
-type Bomb = { id: number; x: number; fall: number }
+type Bomb = { id: number; kind: 'large' | 'small'; x: number; fall: number }
 type Coin = { id: number; x: number; y: number; dx: number; dy: number; delay: number }
 type FullscreenElement = HTMLElement & {
   webkitRequestFullscreen?: () => void
@@ -39,10 +40,11 @@ const WINNER_SHARE_PERCENT = 80
 const WINNER_PAYOUT_CENTS = (VILLAGE_SIZE * VILLAGE_ENTRY_COST_CENTS * WINNER_SHARE_PERCENT) / 100
 const GIFT_SIZE = 200
 const TAP_POINTS = 10
-const GRINCH_PENALTY = 500
+const LARGE_BOMB_PENALTY = 10
+const SMALL_BOMB_PENALTY = 5
 const PRIZES = [250, 500, 1000]
 const BOT_NAMES = ['Snowy', 'Elfie', 'Frosty', 'Mia', 'Noel', 'Hugo', 'Pine', 'Olaf', 'Nina']
-const GIFT_STAGES: Stage[] = ['falling', 'countdown', 'playing', 'reveal', 'ranking', 'winner', 'finished']
+const GIFT_STAGES: Stage[] = ['lobby', 'falling', 'countdown', 'playing', 'reveal', 'ranking', 'winner', 'finished']
 const ROUND_SCENE_STAGES: Stage[] = ['falling', 'countdown', 'playing', 'reveal']
 const SUMMARY_STAGES: Stage[] = ['ranking', 'winner', 'finished']
 const GIFT_FALL_MS = 2800
@@ -102,12 +104,15 @@ export default function SantaGame() {
   const [giftLevel, setGiftLevel] = useState(0)
   const [coins, setCoins] = useState<Coin[]>([])
   const [claimed, setClaimed] = useState(false)
+  const [showGuidedTour, setShowGuidedTour] = useState(false)
+  const [guidedTourStep, setGuidedTourStep] = useState(0)
   const { enabled: sound, toggle: toggleSound, play: playSound, prime: primeSound, pauseMusic, resumeMusic, playWinnerSong, stopWinnerSong } = useChristmasSounds()
   const pointsRef = useRef(0)
   const tapsRef = useRef(0)
   const roundStartRef = useRef(0)
   const nextEffectId = useRef(0)
   const nextBombId = useRef(0)
+  const lastTapXPercent = useRef(50)
   const frameRef = useRef<HTMLDivElement>(null)
   const sleighRef = useRef<HTMLDivElement>(null)
   const giftAreaRef = useRef<HTMLDivElement>(null)
@@ -123,6 +128,8 @@ export default function SantaGame() {
   const summaryVisible = SUMMARY_STAGES.includes(stage)
   const roundSceneVisible = ROUND_SCENE_STAGES.includes(stage)
   const showWaitingPanels = (!hasStartedPlaying && !roundSceneVisible) || stage === 'finished'
+  const completeGuidedTour = useCallback(() => setShowGuidedTour(false), [])
+
   const statusCopy: Record<Stage, { title: string; text: string }> = {
     intro: { title: 'SANTA HUNT', text: 'Mise de 1 $ pour entrer dans le village' },
     lobby: { title: 'SEATS FILLING', text: assetsReady ? `${seats.length}/${VILLAGE_SIZE} explorers seated` : 'Loading the gifts...' },
@@ -181,6 +188,8 @@ export default function SantaGame() {
     setWalletBalanceCents(balance => balance - VILLAGE_ENTRY_COST_CENTS)
     requestGameFullscreen()
     primeSound()
+    setGuidedTourStep(0)
+    setShowGuidedTour(true)
     setStage('lobby')
   }
 
@@ -201,7 +210,7 @@ export default function SantaGame() {
 
   // Seats fill with other explorers one by one; the round starts once the village is full and assets are ready.
   useEffect(() => {
-    if (stage !== 'lobby' || !assetsReady) return
+    if (stage !== 'lobby' || !assetsReady || showGuidedTour) return
     const timer = window.setTimeout(() => {
       if (seats.length < VILLAGE_SIZE) {
         const index = seats.length
@@ -211,7 +220,7 @@ export default function SantaGame() {
       }
     }, random(280, 480))
     return () => window.clearTimeout(timer)
-  }, [stage, seats.length, village, assetsReady, beginRound])
+  }, [stage, seats.length, village, assetsReady, beginRound, showGuidedTour])
 
   useEffect(() => {
     if (stage === 'flight') { resumeMusic(); playSound('sleigh') }
@@ -292,9 +301,16 @@ export default function SantaGame() {
     const pacing = BOMB_PACING[roundIndex]
     const timer = window.setInterval(() => {
       const id = nextBombId.current++
-      setBombs(previous => [...previous.slice(-5), { id, x: random(8, 88), fall: pacing.fall }])
+      setBombs(previous => [...previous.slice(-5), { id, kind: 'large', x: random(8, 88), fall: pacing.fall }])
     }, pacing.every)
-    return () => window.clearInterval(timer)
+    const smallTimer = window.setInterval(() => {
+      const id = nextBombId.current++
+      setBombs(previous => [...previous.slice(-7), { id, kind: 'small', x: lastTapXPercent.current, fall: Math.max(1200, pacing.fall * 0.72) }])
+    }, 1750)
+    return () => {
+      window.clearInterval(timer)
+      window.clearInterval(smallTimer)
+    }
   }, [stage, roundIndex])
 
   // Reveal: only the bonus points fly into the balance; the gift stays in place.
@@ -374,11 +390,12 @@ export default function SantaGame() {
     setBombs(previous => previous.filter(bomb => bomb.id !== id))
   }
 
-  function hitGrinchBomb(id: number) {
+  function hitGrinchBomb(id: number, kind: Bomb['kind']) {
     removeBomb(id)
-    pointsRef.current = Math.max(0, pointsRef.current - GRINCH_PENALTY)
-    setBanked(previous => Math.max(0, previous - GRINCH_PENALTY))
-    setSeats(previous => previous.map(seat => seat.isYou ? { ...seat, points: Math.max(0, seat.points - GRINCH_PENALTY) } : seat))
+    const penalty = kind === 'small' ? SMALL_BOMB_PENALTY : LARGE_BOMB_PENALTY
+    pointsRef.current = Math.max(0, pointsRef.current - penalty)
+    setBanked(previous => Math.max(0, previous - penalty))
+    setSeats(previous => previous.map(seat => seat.isYou ? { ...seat, points: Math.max(0, seat.points - penalty) } : seat))
     if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate([90, 40, 140, 50, 220])
     playSound('fall')
   }
@@ -388,6 +405,10 @@ export default function SantaGame() {
     const frame = frameRef.current?.getBoundingClientRect()
     const balance = balanceRef.current?.getBoundingClientRect()
     const target = event.currentTarget.getBoundingClientRect()
+    if (frame && frame.width > 0) {
+      const tapX = event.detail ? event.clientX : target.left + target.width / 2
+      lastTapXPercent.current = Math.min(92, Math.max(8, ((tapX - frame.left) / frame.width) * 100))
+    }
     if (frame && balance && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const x = (event.detail ? event.clientX : target.left + target.width / 2) - frame.left
       const y = (event.detail ? event.clientY : target.top + target.height / 2) - frame.top
@@ -444,15 +465,15 @@ export default function SantaGame() {
           <button
             key={bomb.id}
             type="button"
-            className="grinch-bomb"
+            className={`grinch-bomb ${bomb.kind === 'small' ? 'is-small' : ''}`}
             style={{ left: `${bomb.x}%`, '--bomb-fall': `${bomb.fall}ms` } as CSSProperties}
-            aria-label="Grinch bomb. Tapping it costs 500 points"
+            aria-label={`${bomb.kind === 'small' ? 'Small targeted bomb' : 'Large Grinch bomb'}. Tapping it costs ${bomb.kind === 'small' ? SMALL_BOMB_PENALTY : LARGE_BOMB_PENALTY} points`}
             onAnimationEnd={event => { if (event.target === event.currentTarget) removeBomb(bomb.id) }}
-            onClick={() => hitGrinchBomb(bomb.id)}
+            onClick={() => hitGrinchBomb(bomb.id, bomb.kind)}
           >
             <span className="bomb-fuse"><span className="bomb-spark" /></span>
             <span className="bomb-cap" />
-            <span className="bomb-body"><span className="bomb-shine" /><span className="bomb-badge">G</span></span>
+            <span className="bomb-body"><span className="bomb-shine" /><span className="bomb-badge">{bomb.kind === 'small' ? '5' : '10'}</span></span>
           </button>
         ))}
         <header className="top-bar">
@@ -502,7 +523,7 @@ export default function SantaGame() {
           </div>
           <div className="countdown-space" aria-live="polite">
             {stage === 'countdown' ? <div className="countdown"><span>{countdown}</span><small>READY?</small></div>
-              : stage === 'playing' ? <div className="go-label">LET&apos;S GO!</div>
+              : stage === 'playing' && taps === 0 ? <div className="go-label">LET&apos;S GO!</div>
               : stage === 'lobby' ? <div className="go-label">{assetsReady ? 'Waiting for players' : 'Loading...'}</div>
               : stage === 'finished' ? <div className="go-label">Waiting for players</div>
               : null}
@@ -520,26 +541,27 @@ export default function SantaGame() {
                   />
                 </div>
               )}
-              <button type="button" className="gift-hit" aria-label="Tap the gift to earn 10 points" disabled={stage !== 'playing'} onClick={tapGift} />
+              <button
+                type="button"
+                className={`gift-hit ${stage === 'finished' ? 'is-village-entry' : ''}`}
+                aria-label={stage === 'finished' ? 'Rejoignez le village pour prendre votre cadeau. Entrée : 1 dollar.' : 'Tap the gift to earn 10 points'}
+                disabled={(stage !== 'playing' && stage !== 'finished') || (stage === 'finished' && walletBalanceCents < VILLAGE_ENTRY_COST_CENTS)}
+                onClick={event => stage === 'finished' ? enterNextVillage() : tapGift(event)}
+              />
+              {(stage === 'finished' || (showGuidedTour && guidedTourStep === 2)) && (
+                <div className="finished-entry-overlay">
+                  <div className="entry-guide" aria-hidden="true">
+                    {stage === 'finished' && <img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Main%20lev%C3%A9%20pointant%20vers%20le%20haut-1udZi82AdRODlrWIINuN0kxUoVEYEf.png" alt="" />}
+                    <span>Rejoignez le village<br />pour prendre votre <strong>CADEAU</strong></span>
+                  </div>
+                  {walletBalanceCents < VILLAGE_ENTRY_COST_CENTS && (
+                    <span className="entry-insufficient" role="status">Solde insuffisant</span>
+                  )}
+                </div>
+              )}
             </div>
-            {stage === 'finished' && (
-              <div className="finished-entry-overlay">
-                <button
-                  type="button"
-                  className="finished-entry-button"
-                  disabled={walletBalanceCents < VILLAGE_ENTRY_COST_CENTS}
-                  onClick={enterNextVillage}
-                >
-                  <span>Entrer dans le village</span>
-                  <strong>1 $</strong>
-                </button>
-                {walletBalanceCents < VILLAGE_ENTRY_COST_CENTS && (
-                  <span className="entry-insufficient">Solde insuffisant</span>
-                )}
-              </div>
-            )}
           </div>
-          {roundSceneVisible && <p className="grinch-legend"><span className="grinch-dot">G</span>Grinch bomb: avoid it, -500 pts if tapped</p>}
+          {roundSceneVisible && <p className="grinch-legend"><span className="grinch-dot">G</span>Small −5 · Large −10</p>}
         </section>
 
         {stage === 'winner' && (
@@ -575,12 +597,13 @@ export default function SantaGame() {
             </div>
             <div className="bottom-controls">
               <div className="prize-panel panel"><Gift size={26} fill="currentColor" /><div><span>Prize to win</span><strong>{prize.toLocaleString('en-US')}</strong></div></div>
-              <button type="button" className="claim-button" disabled={stage !== 'finished' || claimed} onClick={() => setClaimed(true)}>{claimed && <Check size={18} strokeWidth={3} />}<span>{claimed ? 'Claimed' : 'Claim'}</span></button>
+              <button type="button" className="claim-button" disabled={stage !== 'finished' || claimed} onClick={() => setClaimed(true)}>{claimed && <Check size={18} strokeWidth={3} />}<span>{claimed ? 'Withdrawn' : 'Withdraw'}</span></button>
               <button type="button" className="icon-button panel" aria-label={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} title={sound ? 'Mute music and sound effects' : 'Turn on music and sound effects'} aria-pressed={sound} onClick={toggleSound}>{sound ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>
             </div>
             <BottomNav />
           </div>
         )}
+        <GuidedTour active={showGuidedTour} onComplete={completeGuidedTour} onStepChange={setGuidedTourStep} />
       </div>
       <div className="outside-note">A small hunt, lots of magic. <span>Playable demo</span></div>
     </main>
