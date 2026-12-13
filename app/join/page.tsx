@@ -1,37 +1,31 @@
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import BottomNav from '@/components/bottom-nav'
 import JoinForm from '@/components/join-form'
-import PlayerTag from '@/components/player-tag'
 import { getCountries } from '@/lib/countries'
-import { getCurrentPlayer, getPlayerById } from '@/lib/session'
+import { getCurrentPlayer } from '@/lib/session'
 
-export const metadata = { title: 'Rejoindre le village | Santa Hunt' }
+export const metadata = { title: 'Rejoindre le village | Bounty Hunters' }
 
-export default async function JoinPage({ searchParams }: { searchParams: Promise<{ ref?: string | string[] }> }) {
+export default async function JoinPage({ searchParams }: { searchParams: Promise<{ ref?: string }> }) {
   if (await getCurrentPlayer()) redirect('/')
-
-  const { ref } = await searchParams
-  const refValue = Array.isArray(ref) ? ref[0] : ref
-  const [countries, referrer] = await Promise.all([
-    getCountries(),
-    refValue && /^\d{1,9}$/.test(refValue) ? getPlayerById(Number(refValue)) : Promise.resolve(null),
-  ])
+  const [countries, params] = await Promise.all([getCountries(), searchParams])
+  const referrerId = params.ref && /^\d{1,9}$/.test(params.ref) ? Number(params.ref) : undefined
 
   return (
     <main className="game-page font-sans">
       <div className="game-frame secondary-frame">
         <div className="scene-background" aria-hidden="true" />
         <div className="secondary-content join-content">
-          <span className="secondary-kicker">SANTA HUNT</span>
-          <h1>Rejoignez le village</h1>
-          {referrer ? (
-            <p className="join-referrer">
-              Invité par <PlayerTag name={referrer.pseudo} tag={referrer.id} countryCode={referrer.countryCode} />
-            </p>
-          ) : (
-            <p className="secondary-intro">Créez votre profil en quelques secondes pour entrer dans la chasse.</p>
-          )}
-          <JoinForm countries={countries} referrerId={referrer?.id} />
+          <span className="secondary-kicker">BOUNTY HUNTERS</span>
+          <h1>Rejoindre le village</h1>
+          <p className="secondary-intro">Créez votre compte pour jouer et conserver vos soldes.</p>
+          {referrerId !== undefined && <p className="join-referrer">Vous avez été invité par le joueur {referrerId}.</p>}
+          {countries.length === 0 && <p className="join-error" role="alert">La liste des pays est momentanément indisponible.</p>}
+          <JoinForm countries={countries} referrerId={referrerId} />
+          <p className="secondary-intro">Déjà inscrit ? <Link href="/login">Se connecter</Link></p>
         </div>
+        <div className="bottom-area"><BottomNav active="/" /></div>
       </div>
     </main>
   )

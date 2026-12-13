@@ -30,6 +30,7 @@ async function loadMessages(scope: Scope, groupKey: string) {
       createdAt: chatMessages.createdAt,
       pseudo: players.pseudo,
       countryCode: players.countryCode,
+      avatarUrl: players.avatarUrl,
     })
     .from(chatMessages)
     .innerJoin(players, eq(players.id, chatMessages.playerId))
@@ -89,5 +90,6 @@ export async function POST(request: Request) {
     createdAt: message.createdAt.toISOString(),
     pseudo: player.pseudo,
     countryCode: player.countryCode,
+    avatarUrl: player.avatarUrl,
   })
 }

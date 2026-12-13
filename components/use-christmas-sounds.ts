@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-type Sound = 'sleigh' | 'fall' | 'land' | 'ready' | 'tap' | 'win'
+type Sound = 'sleigh' | 'fall' | 'land' | 'ready' | 'tap' | 'trap' | 'coin' | 'win'
 type Note = { frequency: number; delay: number; duration: number; volume: number }
 
 const MUSIC_VOLUME = 0.28
@@ -27,6 +27,14 @@ const sounds: Record<Sound, Note[]> = {
     { frequency: 1047, delay: .13, duration: .3, volume: .06 },
   ],
   tap: [{ frequency: 1047, delay: 0, duration: .16, volume: .045 }],
+  trap: [
+    { frequency: 260, delay: 0, duration: .12, volume: .075 },
+    { frequency: 185, delay: .08, duration: .2, volume: .07 },
+  ],
+  coin: [
+    { frequency: 1318, delay: 0, duration: .12, volume: .075 },
+    { frequency: 1760, delay: .08, duration: .22, volume: .065 },
+  ],
   win: [
     { frequency: 523, delay: 0, duration: .3, volume: .07 },
     { frequency: 659, delay: .12, duration: .3, volume: .07 },
@@ -43,6 +51,7 @@ export function useChristmasSounds() {
   const musicRef = useRef<HTMLAudioElement | null>(null)
   const activationRef = useRef(0)
   const winnerSongRef = useRef<HTMLAudioElement | null>(null)
+  const coinSoundRef = useRef<HTMLAudioElement | null>(null)
 
   const playBubblePop = useCallback((context: AudioContext, output: GainNode) => {
     const t = context.currentTime
@@ -82,6 +91,15 @@ export function useChristmasSounds() {
     const context = contextRef.current
     const output = outputRef.current
     if (!enabledRef.current || !context || !output || context.state !== 'running') return
+
+    if (sound === 'coin') {
+      const coinSound = coinSoundRef.current ?? new Audio('/audio/wallet-reward.mp3')
+      coinSoundRef.current = coinSound
+      coinSound.currentTime = 0
+      coinSound.volume = 0.6
+      void coinSound.play().catch(error => console.error('Unable to play the coin reward sound.', error))
+      return
+    }
 
     if (sound === 'tap') {
       playBubblePop(context, output)
@@ -137,6 +155,7 @@ export function useChristmasSounds() {
       setEnabled(false)
       musicRef.current?.pause()
       winnerSongRef.current?.pause()
+      coinSoundRef.current?.pause()
       if (contextRef.current && outputRef.current) {
         const gain = outputRef.current.gain
         gain.cancelScheduledValues(contextRef.current.currentTime)
@@ -183,6 +202,8 @@ export function useChristmasSounds() {
     musicRef.current = null
     winnerSongRef.current?.pause()
     winnerSongRef.current = null
+    coinSoundRef.current?.pause()
+    coinSoundRef.current = null
     if (contextRef.current && contextRef.current.state !== 'closed') void contextRef.current.close().catch(() => {})
     contextRef.current = null
     outputRef.current = null

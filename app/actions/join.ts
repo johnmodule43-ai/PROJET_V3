@@ -1,23 +1,22 @@
 'use server'
 
 import { randomBytes } from 'node:crypto'
-import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { players } from '@/lib/db/schema'
 import { getCountries } from '@/lib/countries'
-import { getPlayerById, hashToken, SESSION_COOKIE } from '@/lib/session'
+import { hashPassword } from '@/lib/password'
+import { createPlayerSession, getPlayerById, hashToken } from '@/lib/session'
 
-export type JoinState = { error?: string; field?: 'pseudo' | 'country' | 'email' }
+export type JoinState = { error?: string; field?: 'pseudo' | 'country' | 'email' | 'password' }
 
 const PSEUDO_PATTERN = /^[\p{L}\p{N}_.-]{2,5}$/u
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
-const SESSION_MAX_AGE = 60 * 60 * 24 * 365
-
 export async function joinVillage(_previous: JoinState, formData: FormData): Promise<JoinState> {
   const pseudo = String(formData.get('pseudo') ?? '').trim()
   const countryCode = String(formData.get('country') ?? '').trim().toUpperCase()
   const email = String(formData.get('email') ?? '').trim().toLowerCase()
+  const password = String(formData.get('password') ?? '')
   const referrerInput = String(formData.get('ref') ?? '').trim()
 
   if (!PSEUDO_PATTERN.test(pseudo)) {
@@ -34,37 +33,33 @@ export async function joinVillage(_previous: JoinState, formData: FormData): Pro
     return { field: 'email', error: 'Entrez une adresse email valide.' }
   }
 
+  if (password.length < 8 || password.length > 128) {
+    return { field: 'password', error: 'Le mot de passe doit contenir entre 8 et 128 caractères.' }
+  }
+
   let referrerId: number | null = null
   if (/^\d{1,9}$/.test(referrerInput)) {
     const referrer = await getPlayerById(Number(referrerInput))
     referrerId = referrer?.id ?? null
   }
 
-  const token = randomBytes(32).toString('base64url')
-
   try {
-    await db.insert(players).values({
+    const [player] = await db.insert(players).values({
       pseudo,
       countryCode: country.code,
       countryName: country.name,
       email,
+      passwordHash: await hashPassword(password),
       referrerId,
-      sessionHash: hashToken(token),
-    })
+      sessionHash: hashToken(randomBytes(32).toString('base64url')),
+    }).returning({ id: players.id })
+    if (!player) throw new Error('Player registration did not return a player row.')
+    await createPlayerSession(player.id)
   } catch (error) {
     const code = (error as { code?: string }).code
     if (code === '23505') return { field: 'email', error: 'Cette adresse email est déjà inscrite.' }
     throw error
   }
-
-  const isProduction = process.env.NODE_ENV === 'production'
-  ;(await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: true,
-    sameSite: isProduction ? 'lax' : 'none',
-    path: '/',
-    maxAge: SESSION_MAX_AGE,
-  })
 
   redirect('/')
 }

@@ -26,7 +26,7 @@ export default function InviteActions({ playerId }: { playerId: number }) {
       return
     }
     try {
-      await navigator.share({ title: 'Santa Hunt', text: 'Join me in Santa Hunt!', url: link })
+      await navigator.share({ title: 'Bounty Hunters', text: 'Rejoins-moi sur Bounty Hunters !', url: link })
       setMessage('Share completed.')
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return

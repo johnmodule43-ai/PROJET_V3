@@ -1,15 +1,22 @@
 'use client'
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ChevronDown, Search } from 'lucide-react'
 
 type Country = { code: string; name: string }
 
-type CountryPickerProps = { countries: Country[]; invalid?: boolean; describedBy?: string; onSelect?: (country: Country) => void }
+type CountryPickerProps = {
+  countries: Country[]
+  invalid?: boolean
+  describedBy?: string
+  onSelect?: (country: Country) => void
+  onOpenChange?: (open: boolean) => void
+}
 
 const flag = (code: string) => `https://flagcdn.com/w40/${code.toLowerCase()}.png`
+const normalizeSearchText = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('fr')
 
-export default function CountryPicker({ countries, invalid, describedBy, onSelect }: CountryPickerProps) {
+export default function CountryPicker({ countries, invalid, describedBy, onSelect, onOpenChange }: CountryPickerProps) {
   const [selected, setSelected] = useState<Country | null>(null)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -18,30 +25,35 @@ export default function CountryPicker({ countries, invalid, describedBy, onSelec
   const listId = useId()
 
   const filtered = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase('fr')
+    const needle = normalizeSearchText(query.trim())
     if (!needle) return countries
-    return countries.filter(country => country.name.toLocaleLowerCase('fr').includes(needle))
+    return countries.filter(country => normalizeSearchText(country.name).includes(needle))
   }, [countries, query])
+
+  const changeOpen = useCallback((next: boolean) => {
+    setOpen(next)
+    onOpenChange?.(next)
+  }, [onOpenChange])
 
   useEffect(() => {
     if (!open) return
     searchRef.current?.focus()
     const close = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+      if (!rootRef.current?.contains(event.target as Node)) changeOpen(false)
     }
     document.addEventListener('pointerdown', close)
     return () => document.removeEventListener('pointerdown', close)
-  }, [open])
+  }, [open, changeOpen])
 
   function choose(country: Country) {
     setSelected(country)
-    setOpen(false)
+    changeOpen(false)
     setQuery('')
     onSelect?.(country)
   }
 
   return (
-    <div className="country-picker" ref={rootRef} onKeyDown={event => { if (event.key === 'Escape') setOpen(false) }}>
+    <div className="country-picker" ref={rootRef} onKeyDown={event => { if (event.key === 'Escape') changeOpen(false) }}>
       <input type="hidden" name="country" value={selected?.code ?? ''} />
       <button
         type="button"
@@ -51,7 +63,7 @@ export default function CountryPicker({ countries, invalid, describedBy, onSelec
         aria-controls={listId}
         aria-invalid={invalid}
         aria-describedby={describedBy}
-        onClick={() => setOpen(value => !value)}
+        onClick={() => changeOpen(!open)}
       >
         {selected ? (
           <span className="country-option-label"><img src={flag(selected.code)} alt="" width={20} height={14} />{selected.name}</span>

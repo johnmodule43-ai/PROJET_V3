@@ -8,7 +8,7 @@ export default function TasksPage() {
       <div className="game-frame secondary-frame">
         <div className="scene-background" aria-hidden="true" />
         <div className="secondary-content">
-          <span className="secondary-kicker">SANTA HUNT</span>
+          <span className="secondary-kicker">BOUNTY HUNTERS</span>
           <h1>Tasks</h1>
           <p className="secondary-intro">A little more magic awaits. Pick an adventure to get started.</p>
           <div className="task-list">

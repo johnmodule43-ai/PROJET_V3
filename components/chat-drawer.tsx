@@ -13,6 +13,7 @@ type ChatMessage = {
   playerId: number | null
   pseudo: string
   countryCode?: string
+  avatarUrl?: string | null
   body: string
   createdAt: string
 }
@@ -25,6 +26,8 @@ type ChatDrawerProps = {
   playerId: number
   village: number
   bots: ChatBot[]
+  avatarUrl: string | null
+  soundEnabled: boolean
 }
 
 const SCOPES: { value: Scope; label: string }[] = [
@@ -42,7 +45,7 @@ const fetcher = async (url: string): Promise<ChatPayload> => {
 
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
-export default function ChatDrawer({ playerId, village, bots }: ChatDrawerProps) {
+export default function ChatDrawer({ playerId, village, bots, avatarUrl, soundEnabled }: ChatDrawerProps) {
   const [open, setOpen] = useState(false)
   const [scope, setScope] = useState<Scope>('village')
   const [unread, setUnread] = useState<Record<Scope, number>>({ village: 0, team: 0 })
@@ -55,6 +58,7 @@ export default function ChatDrawer({ playerId, village, bots }: ChatDrawerProps)
   const initialised = useRef(false)
   const botsRef = useRef(bots)
   const listRef = useRef<HTMLUListElement>(null)
+  const sendSoundRef = useRef<HTMLAudioElement | null>(null)
 
   const { data, mutate } = useSWR<ChatPayload>(`/api/chat?village=${village}`, fetcher, { refreshInterval: 3000 })
 
@@ -142,6 +146,12 @@ export default function ChatDrawer({ playerId, village, bots }: ChatDrawerProps)
       knownIds.current.add(`${scope}:${message.id}`)
       await mutate(current => (current ? { ...current, [scope]: [...current[scope], message] } : current), { revalidate: false })
       setDraft('')
+      if (soundEnabled) {
+        const sendSound = sendSoundRef.current ?? new Audio('/audio/chat-send.mp3')
+        sendSoundRef.current = sendSound
+        sendSound.currentTime = 0
+        void sendSound.play().catch(error => console.error('Unable to play the chat send sound.', error))
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Message non envoyé, réessayez.')
     } finally {
@@ -200,7 +210,7 @@ export default function ChatDrawer({ playerId, village, bots }: ChatDrawerProps)
             return (
               <li key={message.id} className={`chat-message ${mine ? 'is-mine' : ''}`}>
                 {mine ? (
-                  <img className="chat-avatar" src="/player-avatar-photo.jpg" alt="" width={28} height={28} />
+                  <img className="chat-avatar" src={message.avatarUrl ?? avatarUrl ?? '/player-avatar-photo.jpg'} alt="" width={28} height={28} />
                 ) : (
                   <span className="chat-avatar is-initial" style={{ backgroundColor: `hsl(${((message.playerId ?? 0) * 47) % 360} 55% 38%)` }} aria-hidden="true">
                     {message.pseudo.charAt(0).toUpperCase()}

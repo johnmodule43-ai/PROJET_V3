@@ -1,19 +1,15 @@
 import type { Metadata, Viewport } from 'next'
-import { Nunito, Playfair_Display } from 'next/font/google'
 import './globals.css'
 
-const nunito = Nunito({ subsets: ['latin'], variable: '--font-nunito' })
-const playfair = Playfair_Display({ subsets: ['latin'], variable: '--font-playfair' })
-
 export const metadata: Metadata = {
-  title: 'Santa Hunt — Gift Hunt',
-  description: 'A magical gift hunt to discover in this playable Santa Hunt demo.',
-  applicationName: 'Santa Hunt',
+  title: 'Bounty Hunters — chasse aux cadeaux',
+  description: 'Rejoignez Bounty Hunters et participez à la chasse aux cadeaux.',
+  applicationName: 'Bounty Hunters',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Santa Hunt',
+    title: 'Bounty Hunters',
   },
   icons: {
     icon: [
@@ -31,5 +27,5 @@ export const viewport: Viewport = {
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" className="bg-background"><body className={`${nunito.variable} ${playfair.variable} antialiased`}>{children}</body></html>
+  return <html lang="en" className="bg-background"><body className="antialiased">{children}</body></html>
 }
