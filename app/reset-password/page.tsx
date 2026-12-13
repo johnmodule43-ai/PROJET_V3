@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import BottomNav from '@/components/bottom-nav'
 import PasswordResetForm from '@/components/password-reset-form'
 
 export const metadata = { title: 'Nouveau mot de passe | Bounty Hunters' }
@@ -19,7 +18,6 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
             ? <PasswordResetForm token={validToken} />
             : <><p className="join-error" role="alert">Ce lien est invalide. Demandez un nouveau lien de réinitialisation.</p><p className="secondary-intro"><Link href="/forgot-password">Demander un nouveau lien</Link></p></>}
         </div>
-        <div className="bottom-area"><BottomNav active="/" /></div>
       </div>
     </main>
   )

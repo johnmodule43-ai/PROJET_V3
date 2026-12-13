@@ -12,6 +12,20 @@ export type JoinState = { error?: string; field?: 'pseudo' | 'country' | 'email'
 
 const PSEUDO_PATTERN = /^[\p{L}\p{N}_.-]{2,5}$/u
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+function getDatabaseErrorCode(error: unknown): string | undefined {
+  let current = error
+  const seen = new Set<object>()
+
+  while (typeof current === 'object' && current !== null && !seen.has(current)) {
+    seen.add(current)
+    if ('code' in current && typeof current.code === 'string') return current.code
+    current = 'cause' in current ? current.cause : undefined
+  }
+
+  return undefined
+}
+
 export async function joinVillage(_previous: JoinState, formData: FormData): Promise<JoinState> {
   const pseudo = String(formData.get('pseudo') ?? '').trim()
   const countryCode = String(formData.get('country') ?? '').trim().toUpperCase()
@@ -56,7 +70,7 @@ export async function joinVillage(_previous: JoinState, formData: FormData): Pro
     if (!player) throw new Error('Player registration did not return a player row.')
     await createPlayerSession(player.id)
   } catch (error) {
-    const code = (error as { code?: string }).code
+      const code = getDatabaseErrorCode(error)
     if (code === '23505') return { field: 'email', error: 'Cette adresse email est déjà inscrite.' }
     throw error
   }

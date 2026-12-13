@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import BottomNav from '@/components/bottom-nav'
 import JoinForm from '@/components/join-form'
 import { getCountries } from '@/lib/countries'
 import { getCurrentPlayer } from '@/lib/session'
@@ -25,7 +24,6 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
           <JoinForm countries={countries} referrerId={referrerId} />
           <p className="secondary-intro">Déjà inscrit ? <Link href="/login">Se connecter</Link></p>
         </div>
-        <div className="bottom-area"><BottomNav active="/" /></div>
       </div>
     </main>
   )

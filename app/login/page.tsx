@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation'
-import BottomNav from '@/components/bottom-nav'
 import LoginForm from '@/components/login-form'
 import { getCurrentPlayer } from '@/lib/session'
 
@@ -20,7 +19,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {passwordReset === '1' && <p className="join-success" role="status">Votre mot de passe a été modifié. Connectez-vous avec le nouveau.</p>}
           <LoginForm />
         </div>
-        <div className="bottom-area"><BottomNav active="/" /></div>
       </div>
     </main>
   )
